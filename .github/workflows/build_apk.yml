@@ -43,7 +43,7 @@ jobs:
           # 3. Add required packages
           flutter pub add http shared_preferences url_launcher
 
-          # 4. Write Main Application Code with title 'Atyati NE BC Monitoring Tool'
+          # 4. Write Main Application Code
           cat << 'EOF' > lib/main.dart
           import 'dart:convert';
           import 'package:flutter/material.dart';
@@ -510,7 +510,7 @@ jobs:
                       GridView.count(
                         crossAxisCount: 2,
                         shrinkWrap: true,
-                        physics: const NeverScrollablePhysics(),
+                        physics: NeverScrollablePhysics(),
                         crossAxisSpacing: 10,
                         mainAxisSpacing: 10,
                         childAspectRatio: 2.2,
@@ -533,7 +533,7 @@ jobs:
                       const SizedBox(height: 16),
                       ListView.builder(
                         shrinkWrap: true,
-                        physics: const NeverScrollablePhysics(),
+                        physics: NeverScrollablePhysics(),
                         itemCount: agents.length,
                         itemBuilder: (context, index) {
                           final raw = agents[index];
@@ -814,7 +814,7 @@ jobs:
                         const SizedBox(height: 16),
                         ListView.builder(
                           shrinkWrap: true,
-                          physics: const NeverScrollablePhysics(),
+                          physics: NeverScrollablePhysics(),
                           itemCount: filtered.length,
                           itemBuilder: (context, index) {
                             final raw = filtered[index];
@@ -945,7 +945,7 @@ jobs:
                       const SizedBox(height: 16),
                       ListView.builder(
                         shrinkWrap: true,
-                        physics: const NeverScrollablePhysics(),
+                        physics: NeverScrollablePhysics(),
                         itemCount: agentTotals.length,
                         itemBuilder: (context, index) {
                           final raw = agentTotals[index];
