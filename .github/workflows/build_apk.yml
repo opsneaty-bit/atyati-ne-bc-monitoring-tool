@@ -1,4 +1,3 @@
-Copy and replace the full contents of .github/workflows/build_apk.yml in your repository:
 name: Build Atyati NE BC Monitoring Tool APK
 
 on:
