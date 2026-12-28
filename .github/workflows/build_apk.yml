@@ -507,18 +507,19 @@ jobs:
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: NeverScrollablePhysics(),
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                        childAspectRatio: 2.2,
+                      Row(
                         children: [
-                          _buildKpiCard("On-Time (≤9:30)", "${data['onTimeCount'] ?? 0}", Colors.green),
-                          _buildKpiCard("Late (>9:30)", "${data['lateCount'] ?? 0}", Colors.orange),
-                          _buildKpiCard("1st Login Pending", "${data['pendingCount'] ?? 0}", Colors.red),
-                          _buildKpiCard("EOD Submitted", "${data['lastLoginDoneCount'] ?? 0}", Colors.blue),
+                          Expanded(child: _buildKpiCard("On-Time (≤9:30)", "${data['onTimeCount'] ?? 0}", Colors.green)),
+                          const SizedBox(width: 10),
+                          Expanded(child: _buildKpiCard("Late (>9:30)", "${data['lateCount'] ?? 0}", Colors.orange)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(child: _buildKpiCard("1st Login Pending", "${data['pendingCount'] ?? 0}", Colors.red)),
+                          const SizedBox(width: 10),
+                          Expanded(child: _buildKpiCard("EOD Submitted", "${data['lastLoginDoneCount'] ?? 0}", Colors.blue)),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -531,50 +532,44 @@ jobs:
                         onChanged: (val) => setState(() => searchQuery = val),
                       ),
                       const SizedBox(height: 16),
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: NeverScrollablePhysics(),
-                        itemCount: agents.length,
-                        itemBuilder: (context, index) {
-                          final raw = agents[index];
-                          if (raw is! Map) return const SizedBox.shrink();
-                          final a = Map<String, dynamic>.from(raw);
-                          final String fTime = a['fTime']?.toString() ?? 'Pending';
-                          final bool isOnTime = a['isOnTime'] == true;
-                          final String lTime = a['lTime']?.toString() ?? 'Pending';
+                      ...agents.map((raw) {
+                        if (raw is! Map) return const SizedBox.shrink();
+                        final a = Map<String, dynamic>.from(raw);
+                        final String fTime = a['fTime']?.toString() ?? 'Pending';
+                        final bool isOnTime = a['isOnTime'] == true;
+                        final String lTime = a['lTime']?.toString() ?? 'Pending';
 
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 10),
-                            child: ListTile(
-                              title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              subtitle: Text("Sup: ${a['supervisorName'] ?? 'N/A'} | Bank: ${a['bank'] ?? ''} (${a['branch'] ?? ''})", style: const TextStyle(fontSize: 12)),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: fTime == 'Pending' ? Colors.red.shade100 : (isOnTime ? Colors.green.shade100 : Colors.orange.shade100),
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      fTime == 'Pending' ? '1st: Pending' : '1st: $fTime',
-                                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fTime == 'Pending' ? Colors.red.shade900 : (isOnTime ? Colors.green.shade900 : Colors.orange.shade900)),
-                                    ),
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: ListTile(
+                            title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                            subtitle: Text("Sup: ${a['supervisorName'] ?? 'N/A'} | Bank: ${a['bank'] ?? ''} (${a['branch'] ?? ''})", style: const TextStyle(fontSize: 12)),
+                            trailing: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: fTime == 'Pending' ? Colors.red.shade100 : (isOnTime ? Colors.green.shade100 : Colors.orange.shade100),
+                                    borderRadius: BorderRadius.circular(4),
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    lTime == 'Pending' ? 'EOD: Pending' : 'EOD: Done',
-                                    style: TextStyle(fontSize: 10, color: lTime == 'Pending' ? Colors.grey : Colors.blue.shade900, fontWeight: FontWeight.bold),
+                                  child: Text(
+                                    fTime == 'Pending' ? '1st: Pending' : '1st: $fTime',
+                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: fTime == 'Pending' ? Colors.red.shade900 : (isOnTime ? Colors.green.shade900 : Colors.orange.shade900)),
                                   ),
-                                ],
-                              ),
-                              onTap: () => _openAgentProfileModal(context, a['userId']?.toString() ?? ''),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  lTime == 'Pending' ? 'EOD: Pending' : 'EOD: Done',
+                                  style: TextStyle(fontSize: 10, color: lTime == 'Pending' ? Colors.grey : Colors.blue.shade900, fontWeight: FontWeight.bold),
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                      ),
+                            onTap: () => _openAgentProfileModal(context, a['userId']?.toString() ?? ''),
+                          ),
+                        );
+                      }),
                     ],
                   ),
                 ),
@@ -812,39 +807,33 @@ jobs:
                           onChanged: (val) => setState(() => searchQuery = val),
                         ),
                         const SizedBox(height: 16),
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: NeverScrollablePhysics(),
-                          itemCount: filtered.length,
-                          itemBuilder: (context, index) {
-                            final raw = filtered[index];
-                            if (raw is! Map) return const SizedBox.shrink();
-                            final a = Map<String, dynamic>.from(raw);
+                        ...filtered.map((raw) {
+                          if (raw is! Map) return const SizedBox.shrink();
+                          final a = Map<String, dynamic>.from(raw);
 
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                subtitle: Text("Bank: ${a['bank'] ?? ''} | Branch: ${a['branch'] ?? ''} | Sup: ${a['supervisorName'] ?? 'N/A'}", style: const TextStyle(fontSize: 12)),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.edit, color: Colors.blue),
-                                      onPressed: () => _showAgentFormModal(a),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.key, color: Colors.red),
-                                      tooltip: "Reset Password (rcds)",
-                                      onPressed: () => _resetAgentPassword(a['userId']?.toString() ?? ''),
-                                    ),
-                                  ],
-                                ),
-                                onTap: () => _openAgentProfileModal(context, a['userId']?.toString() ?? ''),
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: ListTile(
+                              title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              subtitle: Text("Bank: ${a['bank'] ?? ''} | Branch: ${a['branch'] ?? ''} | Sup: ${a['supervisorName'] ?? 'N/A'}", style: const TextStyle(fontSize: 12)),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(Icons.edit, color: Colors.blue),
+                                    onPressed: () => _showAgentFormModal(a),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.key, color: Colors.red),
+                                    tooltip: "Reset Password (rcds)",
+                                    onPressed: () => _resetAgentPassword(a['userId']?.toString() ?? ''),
+                                  ),
+                                ],
                               ),
-                            );
-                          },
-                        ),
+                              onTap: () => _openAgentProfileModal(context, a['userId']?.toString() ?? ''),
+                            ),
+                          );
+                        }),
                       ],
                     ),
                   ),
@@ -943,39 +932,33 @@ jobs:
                         ],
                       ),
                       const SizedBox(height: 16),
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: NeverScrollablePhysics(),
-                        itemCount: agentTotals.length,
-                        itemBuilder: (context, index) {
-                          final raw = agentTotals[index];
-                          if (raw is! Map) return const SizedBox.shrink();
-                          final a = Map<String, dynamic>.from(raw);
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E3A8A))),
-                                  Text("Sup: ${a['supervisorName'] ?? 'N/A'} | Bank: ${a['bank'] ?? ''}", style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                                  const Divider(height: 16),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                    children: [
-                                      _buildMetricCol("AC Opened", "${a['misAcOpen'] ?? 0}", "${a['agentAcOpen'] ?? 0}"),
-                                      _buildMetricCol("Txn Count", "${a['misTxn'] ?? 0}", "${a['agentTxn'] ?? 0}"),
-                                      _buildMetricCol("Staff", "${a['misApy'] ?? 0}", "${a['agentApy'] ?? 0}"),
-                                      _buildMetricCol("JJBY/SBY", "${a['misPmjjby'] ?? 0}/${a['misPmsby'] ?? 0}", "${a['agentPmjjby'] ?? 0}/${a['agentPmsby'] ?? 0}"),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                      ...agentTotals.map((raw) {
+                        if (raw is! Map) return const SizedBox.shrink();
+                        final a = Map<String, dynamic>.from(raw);
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14.0),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E3A8A))),
+                                Text("Sup: ${a['supervisorName'] ?? 'N/A'} | Bank: ${a['bank'] ?? ''}", style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                const Divider(height: 16),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                  children: [
+                                    _buildMetricCol("AC Opened", "${a['misAcOpen'] ?? 0}", "${a['agentAcOpen'] ?? 0}"),
+                                    _buildMetricCol("Txn Count", "${a['misTxn'] ?? 0}", "${a['agentTxn'] ?? 0}"),
+                                    _buildMetricCol("Staff", "${a['misApy'] ?? 0}", "${a['agentApy'] ?? 0}"),
+                                    _buildMetricCol("JJBY/SBY", "${a['misPmjjby'] ?? 0}/${a['misPmsby'] ?? 0}", "${a['agentPmjjby'] ?? 0}/${a['agentPmsby'] ?? 0}"),
+                                  ],
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      }),
                     ],
                   ),
                 ),
