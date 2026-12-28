@@ -1,4 +1,4 @@
-Build Staff Android APK
+name: Build Atyati NE BC Monitoring Tool APK
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Create App & Build Staff APK
+      - name: Create App & Build Monitoring Tool APK
         run: |
           # 1. Create clean Flutter project shell
           flutter create atyati_staff_app --org=com.atyati.bcstaff
@@ -43,7 +43,7 @@ jobs:
           # 3. Add required packages
           flutter pub add http shared_preferences url_launcher
 
-          # 4. Write Main Flutter Staff Application Code
+          # 4. Write Main Application Code with title 'Atyati NE BC Monitoring Tool'
           cat << 'EOF' > lib/main.dart
           import 'dart:convert';
           import 'package:flutter/material.dart';
@@ -51,7 +51,7 @@ jobs:
           import 'package:shared_preferences/shared_preferences.dart';
           import 'package:url_launcher/url_launcher.dart';
 
-          const String APP_TITLE = "ATYATI NE BC STAFF PORTAL";
+          const String APP_TITLE = "Atyati NE BC Monitoring Tool";
           const String APP_VERSION = "1.0";
           const String GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyJDxcAwYMlaOaMYbtn8_7r1-ep7Yqp8MvZoTgfWlXk09cRb6nq19648qQFZ16FNcYh/exec";
 
@@ -966,7 +966,7 @@ jobs:
                                     children: [
                                       _buildMetricCol("AC Opened", "${a['misAcOpen'] ?? 0}", "${a['agentAcOpen'] ?? 0}"),
                                       _buildMetricCol("Txn Count", "${a['misTxn'] ?? 0}", "${a['agentTxn'] ?? 0}"),
-                                      _buildMetricCol("APY", "${a['misApy'] ?? 0}", "${a['agentApy'] ?? 0}"),
+                                      _buildMetricCol("Staff", "${a['misApy'] ?? 0}", "${a['agentApy'] ?? 0}"),
                                       _buildMetricCol("JJBY/SBY", "${a['misPmjjby'] ?? 0}/${a['misPmsby'] ?? 0}", "${a['agentPmjjby'] ?? 0}/${a['agentPmsby'] ?? 0}"),
                                     ],
                                   ),
@@ -1066,7 +1066,7 @@ jobs:
                               children: [
                                 Text("AC: ${b['misAcOpen'] ?? 0}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                                 Text("Txn: ${b['misTxn'] ?? 0}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                Text("APY: ${b['misApy'] ?? 0}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                Text("Staff: ${b['misApy'] ?? 0}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                               ],
                             ),
                           ],
@@ -1223,7 +1223,7 @@ jobs:
                 "Bank: ${p['bank'] ?? ''} | Branch: ${p['branch'] ?? ''}\n"
                 "Accounts Opened: MIS (${m['acOpen'] ?? 0}) / Self (${ag['acOpen'] ?? 0})\n"
                 "Txn Count: MIS (${m['txnCount'] ?? 0}) / Self (${ag['txnDone'] ?? 0})\n"
-                "APY: MIS (${m['apy'] ?? 0}) / Self (${ag['apy'] ?? 0})";
+                "Staff: MIS (${m['apy'] ?? 0}) / Self (${ag['apy'] ?? 0})";
 
             showDialog(
               context: context,
@@ -1241,7 +1241,7 @@ jobs:
                       const SizedBox(height: 6),
                       Text("Accounts: MIS (${m['acOpen'] ?? 0}) | Agent (${ag['acOpen'] ?? 0})"),
                       Text("Transactions: MIS (${m['txnCount'] ?? 0}) | Agent (${ag['txnDone'] ?? 0})"),
-                      Text("APY: MIS (${m['apy'] ?? 0}) | Agent (${ag['apy'] ?? 0})"),
+                      Text("Staff: MIS (${m['apy'] ?? 0}) | Agent (${ag['apy'] ?? 0})"),
                       Text("PMJJBY / PMSBY: ${m['pmjjby'] ?? 0} / ${m['pmsby'] ?? 0}"),
                     ],
                   ),
@@ -1280,8 +1280,8 @@ jobs:
           # 5. Compile Release APK
           flutter build apk --release --no-tree-shake-icons
 
-      - name: Upload Staff APK Artifact
+      - name: Upload Monitoring Tool APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ATYATI_NE_BC_STAFF_v1.0
+          name: Atyati_NE_BC_Monitoring_Tool_v1.0
           path: atyati_staff_app/build/app/outputs/flutter-apk/app-release.apk
