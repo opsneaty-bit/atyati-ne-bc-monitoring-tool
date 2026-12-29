@@ -52,7 +52,7 @@ jobs:
           import 'package:url_launcher/url_launcher.dart';
 
           const String APP_TITLE = "Atyati NE BC Monitoring Tool";
-          const String APP_VERSION = "1.1";
+          const String APP_VERSION = "1.2";
           const String GOOGLE_WEB_APP_URL = "[suspicious link removed]";
 
           Future<http.Response> callAppsScriptApi(Map<String, String> queryParams) async {
@@ -120,6 +120,15 @@ jobs:
                   ],
                 ),
               ),
+            );
+          }
+
+          void showAgentFullReportModal(BuildContext context, String userId) {
+            showModalBottomSheet(
+              context: context,
+              isScrollControlled: true,
+              shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+              builder: (ctx) => AgentFullReportModal(userId: userId),
             );
           }
 
@@ -442,9 +451,8 @@ jobs:
             bool isRefreshing = false;
 
             final GlobalKey<AttendanceTabState> _attendanceKey = GlobalKey();
-            final GlobalKey<RosterTabState> _rosterKey = GlobalKey();
             final GlobalKey<PerformanceTabState> _perfKey = GlobalKey();
-            final GlobalKey<SummaryTabState> _summaryKey = GlobalKey();
+            final GlobalKey<RosterTabState> _rosterKey = GlobalKey();
 
             bool isL2OrL3() {
               final r = widget.roleLevel.toUpperCase();
@@ -464,11 +472,9 @@ jobs:
                 if (_currentIndex == 0) {
                   await _attendanceKey.currentState?.fetchAttendance(forceRefresh: true);
                 } else if (_currentIndex == 1) {
-                  await _rosterKey.currentState?.fetchAgents(forceRefresh: true);
-                } else if (_currentIndex == 2) {
                   await _perfKey.currentState?.fetchPerformance(forceRefresh: true);
-                } else if (_currentIndex == 3) {
-                  await _summaryKey.currentState?.fetchSummary(forceRefresh: true);
+                } else if (_currentIndex == 2) {
+                  await _rosterKey.currentState?.fetchAgents(forceRefresh: true);
                 }
               } catch (_) {}
               finally {
@@ -480,9 +486,8 @@ jobs:
             Widget build(BuildContext context) {
               final List<Widget> tabs = [
                 AttendanceTab(key: _attendanceKey, staffId: widget.staffId, roleLevel: widget.roleLevel),
-                RosterTab(key: _rosterKey, staffId: widget.staffId, roleLevel: widget.roleLevel),
                 PerformanceTab(key: _perfKey, staffId: widget.staffId, roleLevel: widget.roleLevel),
-                SummaryTab(key: _summaryKey, staffId: widget.staffId, roleLevel: widget.roleLevel),
+                RosterTab(key: _rosterKey, staffId: widget.staffId, roleLevel: widget.roleLevel),
                 if (isL2OrL3()) GovernanceTab(staffId: widget.staffId, roleLevel: widget.roleLevel),
               ];
 
@@ -521,9 +526,8 @@ jobs:
                   onTap: (index) => setState(() => _currentIndex = index),
                   items: [
                     const BottomNavigationBarItem(icon: Icon(Icons.how_to_reg), label: "Attendance"),
-                    const BottomNavigationBarItem(icon: Icon(Icons.people), label: "Roster"),
                     const BottomNavigationBarItem(icon: Icon(Icons.bar_chart), label: "Performance"),
-                    const BottomNavigationBarItem(icon: Icon(Icons.account_balance), label: "Summary"),
+                    const BottomNavigationBarItem(icon: Icon(Icons.people), label: "Roster"),
                     if (isL2OrL3()) const BottomNavigationBarItem(icon: Icon(Icons.admin_panel_settings), label: "Governance"),
                   ],
                 ),
@@ -544,7 +548,6 @@ jobs:
             bool isLoading = true;
             Map<String, dynamic> data = {};
             String searchQuery = '';
-            String expandedBank = '';
             String lastSyncTime = 'Never';
 
             @override
@@ -611,6 +614,7 @@ jobs:
 
               Map<String, Map<String, dynamic>> staffSummaries = {};
               Map<String, Map<String, dynamic>> bankSummaries = {};
+              int totalBcAll = 0, onTimeAll = 0, lateAll = 0, pendingAll = 0, eodAll = 0;
 
               for (var raw in rawAgents) {
                 if (raw is! Map) continue;
@@ -621,8 +625,14 @@ jobs:
                 final isOnTime = a['isOnTime'] == true;
                 final lTime = a['lTime']?.toString() ?? 'Pending';
 
+                totalBcAll++;
+                if (fTime == 'Pending') pendingAll++;
+                else if (isOnTime) onTimeAll++;
+                else lateAll++;
+                if (lTime != 'Pending') eodAll++;
+
                 if (!staffSummaries.containsKey(supName)) {
-                  staffSummaries[supName] = {'staffName': supName, 'totalBc': 0, 'onTime': 0, 'late': 0, 'pending': 0, 'eodDone': 0};
+                  staffSummaries[supName] = {'staffName': supName, 'totalBc': 0, 'onTime': 0, 'late': 0, 'pending': 0, 'eodDone': 0, 'agents': <Map<String, dynamic>>[]};
                 }
                 final sMap = staffSummaries[supName]!;
                 sMap['totalBc'] = (sMap['totalBc'] as int) + 1;
@@ -630,6 +640,7 @@ jobs:
                 else if (isOnTime) sMap['onTime'] = (sMap['onTime'] as int) + 1;
                 else sMap['late'] = (sMap['late'] as int) + 1;
                 if (lTime != 'Pending') sMap['eodDone'] = (sMap['eodDone'] as int) + 1;
+                (sMap['agents'] as List<Map<String, dynamic>>).add(a);
 
                 if (!bankSummaries.containsKey(bName)) {
                   bankSummaries[bName] = {'bankName': bName, 'totalBc': 0, 'onTime': 0, 'late': 0, 'pending': 0, 'eodDone': 0, 'agents': <Map<String, dynamic>>[]};
@@ -643,6 +654,8 @@ jobs:
                 (bMap['agents'] as List<Map<String, dynamic>>).add(a);
               }
 
+              final bool hasStaffBelow = (widget.roleLevel != 'L0') && staffSummaries.isNotEmpty;
+
               return SingleChildScrollView(
                 padding: const EdgeInsets.all(16.0),
                 child: Column(
@@ -651,141 +664,802 @@ jobs:
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text("Attendance Overview", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                        const Text("Attendance Dashboard", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
                         Text("Synced: $lastSyncTime", style: const TextStyle(fontSize: 11, color: Colors.grey)),
                       ],
                     ),
                     const SizedBox(height: 12),
+                    Card(
+                      color: const Color(0xFF1E3A8A),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14.0),
+                        child: Column(
+                          children: [
+                            const Text("1ST SECTION: OVERALL ATTENDANCE SUMMARY", style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              alignment: WrapAlignment.spaceAround,
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _summaryItem("Total BC", "$totalBcAll", Colors.white),
+                                _summaryItem("OnTime", "$onTimeAll", Colors.lightGreenAccent),
+                                _summaryItem("Late", "$lateAll", Colors.orangeAccent),
+                                _summaryItem("Pending", "$pendingAll", Colors.redAccent),
+                                _summaryItem("EOD", "$eodAll", Colors.lightBlueAccent),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text("2ND SECTION: SEARCH AGENT", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A))),
+                    const SizedBox(height: 6),
                     TextField(
                       decoration: const InputDecoration(
-                        hintText: "Search Agent Name / User ID / Bank / Supervisor...",
+                        hintText: "Search Agent Name or User ID...",
                         prefixIcon: Icon(Icons.search),
                         border: OutlineInputBorder(),
                       ),
                       onChanged: (val) => setState(() => searchQuery = val.trim().toLowerCase()),
                     ),
-                    const SizedBox(height: 16),
-                    if (widget.roleLevel != 'L0' && staffSummaries.isNotEmpty) ...[
-                      const Text("👔 Staff-Wise Attendance Summary", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A))),
-                      const SizedBox(height: 8),
-                      ...staffSummaries.values.map((s) => Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        color: const Color(0xFFEFF6FF),
-                        child: Padding(
-                          padding: const EdgeInsets.all(12.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      s['staffName'],
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A)),
-                                    ),
-                                  ),
-                                  Text(
-                                    "Total BCs: ${s['totalBc']}",
-                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  _badge("OnTime", "${s['onTime']}", Colors.green),
-                                  _badge("Late", "${s['late']}", Colors.orange),
-                                  _badge("Pend", "${s['pending']}", Colors.red),
-                                  _badge("EOD", "${s['eodDone']}", Colors.blue),
-                                ],
-                              ),
-                            ],
+                    const SizedBox(height: 12),
+                    if (searchQuery.isNotEmpty) ...[
+                      const Text("SearchResult Agents (Tap to View Full Report):", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(height: 6),
+                      ...rawAgents.where((raw) {
+                        if (raw is! Map) return false;
+                        final name = (raw['name'] ?? '').toString().toLowerCase();
+                        final uId = (raw['userId'] ?? '').toString().toLowerCase();
+                        return name.contains(searchQuery) || uId.contains(searchQuery);
+                      }).map((raw) {
+                        final a = Map<String, dynamic>.from(raw);
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          child: ListTile(
+                            title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? ''})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            subtitle: Text("Bank: ${a['bank'] ?? ''} | Branch: ${a['branch'] ?? ''} | Sup: ${a['supervisorName'] ?? ''}", style: const TextStyle(fontSize: 11)),
+                            trailing: _badge(a['fTime'] == 'Pending' ? 'Pending' : '${a['fTime']}', '', a['fTime'] == 'Pending' ? Colors.red : Colors.green),
+                            onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
                           ),
-                        ),
-                      )),
+                        );
+                      }),
                       const SizedBox(height: 16),
                     ],
-                    const Text("🏦 Bank-Wise Attendance Summary", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A))),
+                    Text(
+                      hasStaffBelow ? "3RD SECTION: SUPERVISOR ATTENDANCE (SWIPE HORIZONTAL)" : "3RD SECTION: BANK ATTENDANCE (SWIPE HORIZONTAL)",
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A)),
+                    ),
                     const SizedBox(height: 8),
-                    ...bankSummaries.values.map((b) {
-                      final bool isExpanded = expandedBank == b['bankName'];
-                      List<Map<String, dynamic>> agentsList = List<Map<String, dynamic>>.from(b['agents']);
-
-                      if (searchQuery.isNotEmpty) {
-                        agentsList = agentsList.where((a) {
-                          final name = (a['name'] ?? '').toString().toLowerCase();
-                          final uId = (a['userId'] ?? '').toString().toLowerCase();
-                          final sup = (a['supervisorName'] ?? '').toString().toLowerCase();
-                          return name.contains(searchQuery) || uId.contains(searchQuery) || sup.contains(searchQuery);
-                        }).toList();
-                      }
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Column(
-                          children: [
-                            ListTile(
-                              title: Text(b['bankName'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-                              subtitle: Text("Total BC: ${b['totalBc']} | BOD OnTime: ${b['onTime']} | BOD Late: ${b['late']} | EOD: ${b['eodDone']}", style: const TextStyle(fontSize: 11)),
-                              trailing: Icon(isExpanded ? Icons.expand_less : Icons.expand_more),
-                              onTap: () => setState(() => expandedBank = isExpanded ? '' : b['bankName']),
-                            ),
-                            if (isExpanded || searchQuery.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                                child: Column(
-                                  children: agentsList.map((a) {
-                                    final String fTime = a['fTime']?.toString() ?? 'Pending';
-                                    final bool isOnTime = a['isOnTime'] == true;
-                                    final String lTime = a['lTime']?.toString() ?? 'Pending';
-
-                                    return Container(
-                                      margin: const EdgeInsets.only(bottom: 10),
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade300)),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.center,
-                                        children: [
-                                          Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})",
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A))),
-                                          const SizedBox(height: 4),
-                                          Text("Branch: ${a['branch'] ?? 'N/A'} | Sup: ${a['supervisorName'] ?? 'N/A'}",
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                                          const SizedBox(height: 8),
-                                          Wrap(
-                                            alignment: WrapAlignment.center,
-                                            spacing: 8,
-                                            runSpacing: 4,
-                                            children: [
-                                              _badge(fTime == 'Pending' ? '1st Login: Pending' : '1st Login: $fTime', '', fTime == 'Pending' ? Colors.red : (isOnTime ? Colors.green : Colors.orange)),
-                                              _badge(lTime == 'Pending' ? 'EOD: Pending' : 'EOD: Submitted', '', lTime == 'Pending' ? Colors.red : Colors.blue),
-                                            ],
-                                          ),
-                                        ],
-                                      ),
-                                    );
-                                  }).toList(),
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    }),
+                    SizedBox(
+                      height: 140,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: hasStaffBelow
+                            ? staffSummaries.values.map((s) => _buildHorizCard(
+                                title: s['staffName'],
+                                totalBc: s['totalBc'],
+                                onTime: s['onTime'],
+                                lateCount: s['late'],
+                                pending: s['pending'],
+                                eod: s['eodDone'],
+                                onTap: () => _showSupervisorBankModal(context, s['staffName'], List<Map<String, dynamic>>.from(s['agents'])),
+                              )).toList()
+                            : bankSummaries.values.map((b) => _buildHorizCard(
+                                title: b['bankName'],
+                                totalBc: b['totalBc'],
+                                onTime: b['onTime'],
+                                lateCount: b['late'],
+                                pending: b['pending'],
+                                eod: b['eodDone'],
+                                onTap: () => _showBankAgentListModal(context, b['bankName'], List<Map<String, dynamic>>.from(b['agents'])),
+                              )).toList(),
+                      ),
+                    ),
                   ],
+                ),
+              );
+            }
+
+            Widget _summaryItem(String label, String value, Color col) {
+              return Column(
+                children: [
+                  Text(value, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: col)),
+                  Text(label, style: const TextStyle(fontSize: 11, color: Colors.white70)),
+                ],
+              );
+            }
+
+            Widget _buildHorizCard({
+              required String title,
+              required int totalBc,
+              required int onTime,
+              required int lateCount,
+              required int pending,
+              required int eod,
+              required VoidCallback onTap,
+            }) {
+              return GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  width: 220,
+                  margin: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF1E3A8A).withOpacity(0.3)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 4, offset: const Offset(0, 2))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A))),
+                      Text("Total BCs: $totalBc", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          _badge("OnTime", "$onTime", Colors.green),
+                          _badge("Late", "$lateCount", Colors.orange),
+                          _badge("Pend", "$pending", Colors.red),
+                          _badge("EOD", "$eod", Colors.blue),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            void _showSupervisorBankModal(BuildContext context, String supervisorName, List<Map<String, dynamic>> agents) {
+              Map<String, Map<String, dynamic>> bankMap = {};
+              for (var a in agents) {
+                final bName = (a['bank'] ?? 'Unknown Bank').toString();
+                if (!bankMap.containsKey(bName)) {
+                  bankMap[bName] = {'bankName': bName, 'totalBc': 0, 'onTime': 0, 'late': 0, 'pending': 0, 'eodDone': 0, 'agents': <Map<String, dynamic>>[]};
+                }
+                final b = bankMap[bName]!;
+                b['totalBc'] = (b['totalBc'] as int) + 1;
+                final fTime = a['fTime']?.toString() ?? 'Pending';
+                final isOnTime = a['isOnTime'] == true;
+                final lTime = a['lTime']?.toString() ?? 'Pending';
+                if (fTime == 'Pending') b['pending'] = (b['pending'] as int) + 1;
+                else if (isOnTime) b['onTime'] = (b['onTime'] as int) + 1;
+                else b['late'] = (b['late'] as int) + 1;
+                if (lTime != 'Pending') b['eodDone'] = (b['eodDone'] as int) + 1;
+                (b['agents'] as List<Map<String, dynamic>>).add(a);
+              }
+
+              showModalBottomSheet(
+                context: context,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                builder: (ctx) => Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("Supervisor: $supervisorName - Bank Breakdown", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView(
+                          children: bankMap.values.map((b) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(b['bankName'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                              subtitle: Text("Total BC: ${b['totalBc']} | OnTime: ${b['onTime']} | Late: ${b['late']} | Pend: ${b['pending']} | EOD: ${b['eodDone']}", style: const TextStyle(fontSize: 11)),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _showBankAgentListModal(context, "${b['bankName']} ($supervisorName)", List<Map<String, dynamic>>.from(b['agents']));
+                              },
+                            ),
+                          )).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            void _showBankAgentListModal(BuildContext context, String headerTitle, List<Map<String, dynamic>> agents) {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                builder: (ctx) => Container(
+                  height: MediaQuery.of(context).size.height * 0.75,
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("Agent Roster: $headerTitle", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                      const SizedBox(height: 6),
+                      const Text("Tap any Agent Name to open Full Agent Profile Report", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView(
+                          children: agents.map((a) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              subtitle: Text("Branch: ${a['branch'] ?? 'N/A'} | Sup: ${a['supervisorName'] ?? 'N/A'}", style: const TextStyle(fontSize: 11)),
+                              trailing: Wrap(
+                                spacing: 4,
+                                children: [
+                                  _badge(a['fTime'] == 'Pending' ? 'Pending' : '${a['fTime']}', '', a['fTime'] == 'Pending' ? Colors.red : Colors.green),
+                                ],
+                              ),
+                              onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
+                            ),
+                          )).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               );
             }
 
             Widget _badge(String label, String count, Color color) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(6), border: Border.all(color: color.withOpacity(0.4))),
-                child: Text(count.isEmpty ? label : "$label: $count", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: color)),
+                child: Text(count.isEmpty ? label : "$label: $count", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color)),
+              );
+            }
+          }
+
+          class PerformanceTab extends StatefulWidget {
+            final String staffId;
+            final String roleLevel;
+            const PerformanceTab({super.key, required this.staffId, required this.roleLevel});
+
+            @override
+            State<PerformanceTab> createState() => PerformanceTabState();
+          }
+
+          class PerformanceTabState extends State<PerformanceTab> {
+            bool isLoading = true;
+            Map<String, dynamic> perfData = {};
+            int selectedMonth = DateTime.now().month;
+            int selectedYear = DateTime.now().year;
+            String searchQuery = '';
+            String lastSyncTime = 'Never';
+
+            @override
+            void initState() {
+              super.initState();
+              fetchPerformance(forceRefresh: false);
+            }
+
+            Future<void> fetchPerformance({bool forceRefresh = false}) async {
+              final prefs = await SharedPreferences.getInstance();
+              final cacheKey = "cache_perf_${widget.staffId}_${selectedMonth}_$selectedYear";
+
+              if (!forceRefresh) {
+                final cachedStr = prefs.getString(cacheKey);
+                if (cachedStr != null && cachedStr.isNotEmpty) {
+                  try {
+                    final parsed = jsonDecode(cachedStr);
+                    if (parsed is Map && parsed['success'] == true) {
+                      setState(() {
+                        perfData = Map<String, dynamic>.from(parsed);
+                        lastSyncTime = prefs.getString("${cacheKey}_time") ?? 'Cached';
+                        isLoading = false;
+                      });
+                      return;
+                    }
+                  } catch (_) {}
+                }
+              }
+
+              setState(() => isLoading = true);
+              try {
+                final res = await callAppsScriptApi({
+                  "action": "getMonthlyPerformanceReport",
+                  "staffId": widget.staffId,
+                  "roleLevel": widget.roleLevel,
+                  "month": selectedMonth.toString(),
+                  "year": selectedYear.toString(),
+                });
+
+                if (!mounted) return;
+
+                final parsed = jsonDecode(res.body);
+                if (parsed is Map) {
+                  checkVersionUpdate(context, parsed);
+                  if (parsed['success'] == true) {
+                    final nowStr = "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
+                    await prefs.setString(cacheKey, res.body);
+                    await prefs.setString("${cacheKey}_time", nowStr);
+                    setState(() {
+                      perfData = Map<String, dynamic>.from(parsed);
+                      lastSyncTime = nowStr;
+                    });
+                  }
+                }
+              } catch (_) {}
+              finally {
+                if (mounted) setState(() => isLoading = false);
+              }
+            }
+
+            num _n(dynamic v) => (v == null) ? 0 : (v is num ? v : (num.tryParse(v.toString()) ?? 0));
+
+            @override
+            Widget build(BuildContext context) {
+              if (isLoading && perfData.isEmpty) return const Center(child: CircularProgressIndicator());
+
+              List<Map<String, dynamic>> rawList = [];
+              if (perfData['agentTotals'] is List) {
+                rawList = (perfData['agentTotals'] as List).map((x) => Map<String, dynamic>.from(x is Map ? x : {})).toList();
+              }
+
+              num totActiveDays = 0, totAcMis = 0, totAcAg = 0, totTxnMis = 0, totTxnAg = 0;
+              num totApyMis = 0, totApyAg = 0, totPmjjbyMis = 0, totPmjjbyAg = 0, totPmsbyMis = 0, totPmsbyAg = 0;
+              num totEkyc = 0, totCc = 0, totAi = 0, totHosp = 0;
+
+              Map<String, Map<String, dynamic>> staffPerfMap = {};
+              Map<String, Map<String, dynamic>> bankPerfMap = {};
+
+              for (var a in rawList) {
+                final sup = (a['supervisorName'] ?? 'General Supervisor').toString();
+                final bnk = (a['bank'] ?? 'Unknown Bank').toString();
+
+                totActiveDays += _n(a['daysReported']);
+                totAcMis += _n(a['misAcOpen']);
+                totAcAg += _n(a['agentAcOpen']);
+                totTxnMis += _n(a['misTxn']);
+                totTxnAg += _n(a['agentTxn']);
+                totApyMis += _n(a['misApy']);
+                totApyAg += _n(a['agentApy']);
+                totPmjjbyMis += _n(a['misPmjjby']);
+                totPmjjbyAg += _n(a['agentPmjjby']);
+                totPmsbyMis += _n(a['misPmsby']);
+                totPmsbyAg += _n(a['agentPmsby']);
+                totEkyc += _n(a['reEkyc']);
+                totCc += _n(a['creditCard']);
+                totAi += _n(a['aiSkill']);
+                totHosp += _n(a['hospicash']);
+
+                if (!staffPerfMap.containsKey(sup)) {
+                  staffPerfMap[sup] = {'name': sup, 'acAg': 0, 'txnAg': 0, 'apyAg': 0, 'pmjjbyAg': 0, 'pmsbyAg': 0, 'ekyc': 0, 'cc': 0, 'ai': 0, 'hosp': 0, 'agents': <Map<String, dynamic>>[]};
+                }
+                final s = staffPerfMap[sup]!;
+                s['acAg'] = (s['acAg'] as num) + _n(a['agentAcOpen']);
+                s['txnAg'] = (s['txnAg'] as num) + _n(a['agentTxn']);
+                s['apyAg'] = (s['apyAg'] as num) + _n(a['agentApy']);
+                s['pmjjbyAg'] = (s['pmjjbyAg'] as num) + _n(a['agentPmjjby']);
+                s['pmsbyAg'] = (s['pmsbyAg'] as num) + _n(a['agentPmsby']);
+                s['ekyc'] = (s['ekyc'] as num) + _n(a['reEkyc']);
+                s['cc'] = (s['cc'] as num) + _n(a['creditCard']);
+                s['ai'] = (s['ai'] as num) + _n(a['aiSkill']);
+                s['hosp'] = (s['hosp'] as num) + _n(a['hospicash']);
+                (s['agents'] as List<Map<String, dynamic>>).add(a);
+
+                if (!bankPerfMap.containsKey(bnk)) {
+                  bankPerfMap[bnk] = {'name': bnk, 'acAg': 0, 'txnAg': 0, 'apyAg': 0, 'pmjjbyAg': 0, 'pmsbyAg': 0, 'ekyc': 0, 'cc': 0, 'ai': 0, 'hosp': 0, 'agents': <Map<String, dynamic>>[]};
+                }
+                final b = bankPerfMap[bnk]!;
+                b['acAg'] = (b['acAg'] as num) + _n(a['agentAcOpen']);
+                b['txnAg'] = (b['txnAg'] as num) + _n(a['agentTxn']);
+                b['apyAg'] = (b['apyAg'] as num) + _n(a['agentApy']);
+                b['pmjjbyAg'] = (b['pmjjbyAg'] as num) + _n(a['agentPmjjby']);
+                b['pmsbyAg'] = (b['pmsbyAg'] as num) + _n(a['agentPmsby']);
+                b['ekyc'] = (b['ekyc'] as num) + _n(a['reEkyc']);
+                b['cc'] = (b['cc'] as num) + _n(a['creditCard']);
+                b['ai'] = (b['ai'] as num) + _n(a['aiSkill']);
+                b['hosp'] = (b['hosp'] as num) + _n(a['hospicash']);
+                (b['agents'] as List<Map<String, dynamic>>).add(a);
+              }
+
+              final bool hasStaffBelow = (widget.roleLevel != 'L0') && staffPerfMap.isNotEmpty;
+
+              return SingleChildScrollView(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text("Performance Dashboard", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                        Text("Synced: $lastSyncTime", style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            value: selectedMonth,
+                            decoration: const InputDecoration(labelText: "Month", border: OutlineInputBorder()),
+                            items: List.generate(12, (i) => DropdownMenuItem<int>(value: i + 1, child: Text("Month ${i + 1}"))),
+                            onChanged: (v) { setState(() => selectedMonth = v!); fetchPerformance(forceRefresh: true); },
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<int>(
+                            value: selectedYear,
+                            decoration: const InputDecoration(labelText: "Year", border: OutlineInputBorder()),
+                            items: const [
+                              DropdownMenuItem<int>(value: 2024, child: Text("2024")),
+                              DropdownMenuItem<int>(value: 2025, child: Text("2025")),
+                              DropdownMenuItem<int>(value: 2026, child: Text("2026")),
+                              DropdownMenuItem<int>(value: 2027, child: Text("2027")),
+                            ],
+                            onChanged: (v) { setState(() => selectedYear = v!); fetchPerformance(forceRefresh: true); },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Card(
+                      color: const Color(0xFF1E3A8A),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14.0),
+                        child: Column(
+                          children: [
+                            const Text("1ST SECTION: OVERALL PERFORMANCE SUMMARY", style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.bold)),
+                            const SizedBox(height: 10),
+                            Wrap(
+                              alignment: WrapAlignment.spaceAround,
+                              spacing: 12,
+                              runSpacing: 8,
+                              children: [
+                                _perfItem("Active Days", "$totActiveDays"),
+                                _perfItem("AC (Agent/MIS)", "$totAcAg / $totAcMis"),
+                                _perfItem("Txn (Agent/MIS)", "$totTxnAg / $totTxnMis"),
+                                _perfItem("APY (Agent/MIS)", "$totApyAg / $totApyMis"),
+                                _perfItem("PMJJBY (Agent/MIS)", "$totPmjjbyAg / $totPmjjbyMis"),
+                                _perfItem("PMSBY (Agent/MIS)", "$totPmsbyAg / $totPmsbyMis"),
+                                _perfItem("Re-EKYC", "$totEkyc"),
+                                _perfItem("Credit Card", "$totCc"),
+                                _perfItem("AI Skill", "$totAi"),
+                                _perfItem("Hospicash", "$totHosp"),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text("2ND SECTION: SEARCH AGENT PERFORMANCE", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A))),
+                    const SizedBox(height: 6),
+                    TextField(
+                      decoration: const InputDecoration(
+                        hintText: "Search Agent Name or User ID...",
+                        prefixIcon: Icon(Icons.search),
+                        border: OutlineInputBorder(),
+                      ),
+                      onChanged: (val) => setState(() => searchQuery = val.trim().toLowerCase()),
+                    ),
+                    const SizedBox(height: 12),
+                    if (searchQuery.isNotEmpty) ...[
+                      const Text("Filtered Agent Performance (Tap to View Full Report):", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      const SizedBox(height: 6),
+                      ...rawList.where((a) {
+                        final name = (a['name'] ?? '').toString().toLowerCase();
+                        final uId = (a['userId'] ?? '').toString().toLowerCase();
+                        return name.contains(searchQuery) || uId.contains(searchQuery);
+                      }).map((a) => Card(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        child: ListTile(
+                          title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? ''})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          subtitle: Text("AC: ${_n(a['agentAcOpen'])} | Txn: ${_n(a['agentTxn'])} | APY: ${_n(a['agentApy'])} | CC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
+                          trailing: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF1E3A8A)),
+                          onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
+                        ),
+                      )),
+                      const SizedBox(height: 16),
+                    ],
+                    Text(
+                      hasStaffBelow ? "3RD SECTION: SUPERVISOR PERFORMANCE (SWIPE HORIZONTAL)" : "3RD SECTION: BANK PERFORMANCE (SWIPE HORIZONTAL)",
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A)),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 155,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: hasStaffBelow
+                            ? staffPerfMap.values.map((s) => _buildHorizPerfCard(
+                                title: s['name'],
+                                acAg: s['acAg'],
+                                txnAg: s['txnAg'],
+                                apyAg: s['apyAg'],
+                                cc: s['cc'],
+                                ai: s['ai'],
+                                hosp: s['hosp'],
+                                onTap: () => _showSupervisorBankPerfModal(context, s['name'], List<Map<String, dynamic>>.from(s['agents'])),
+                              )).toList()
+                            : bankPerfMap.values.map((b) => _buildHorizPerfCard(
+                                title: b['name'],
+                                acAg: b['acAg'],
+                                txnAg: b['txnAg'],
+                                apyAg: b['apyAg'],
+                                cc: b['cc'],
+                                ai: b['ai'],
+                                hosp: b['hosp'],
+                                onTap: () => _showBankAgentPerfListModal(context, b['name'], List<Map<String, dynamic>>.from(b['agents'])),
+                              )).toList(),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            Widget _perfItem(String label, String value) {
+              return Column(
+                children: [
+                  Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.lightGreenAccent)),
+                  Text(label, style: const TextStyle(fontSize: 10, color: Colors.white70)),
+                ],
+              );
+            }
+
+            Widget _buildHorizPerfCard({
+              required String title,
+              required num acAg,
+              required num txnAg,
+              required num apyAg,
+              required num cc,
+              required num ai,
+              required num hosp,
+              required VoidCallback onTap,
+            }) {
+              return GestureDetector(
+                onTap: onTap,
+                child: Container(
+                  width: 230,
+                  margin: const EdgeInsets.only(right: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF1E3A8A).withOpacity(0.3)),
+                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 4, offset: const Offset(0, 2))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A))),
+                      Text("AC: $acAg | Txn: $txnAg | APY: $apyAg", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      Text("CC: $cc | AI Skill: $ai | Hospicash: $hosp", style: const TextStyle(fontSize: 11, color: Colors.blueAccent)),
+                      const Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text("Tap to Drill-Down ➔", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            void _showSupervisorBankPerfModal(BuildContext context, String supervisorName, List<Map<String, dynamic>> agents) {
+              Map<String, Map<String, dynamic>> bankMap = {};
+              for (var a in agents) {
+                final bName = (a['bank'] ?? 'Unknown Bank').toString();
+                if (!bankMap.containsKey(bName)) {
+                  bankMap[bName] = {'name': bName, 'acAg': 0, 'txnAg': 0, 'apyAg': 0, 'cc': 0, 'ai': 0, 'hosp': 0, 'agents': <Map<String, dynamic>>[]};
+                }
+                final b = bankMap[bName]!;
+                b['acAg'] = (b['acAg'] as num) + _n(a['agentAcOpen']);
+                b['txnAg'] = (b['txnAg'] as num) + _n(a['agentTxn']);
+                b['apyAg'] = (b['apyAg'] as num) + _n(a['agentApy']);
+                b['cc'] = (b['cc'] as num) + _n(a['creditCard']);
+                b['ai'] = (b['ai'] as num) + _n(a['aiSkill']);
+                b['hosp'] = (b['hosp'] as num) + _n(a['hospicash']);
+                (b['agents'] as List<Map<String, dynamic>>).add(a);
+              }
+
+              showModalBottomSheet(
+                context: context,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                builder: (ctx) => Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("Supervisor: $supervisorName - Bank Performance", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView(
+                          children: bankMap.values.map((b) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                              subtitle: Text("AC: ${b['acAg']} | Txn: ${b['txnAg']} | APY: ${b['apyAg']} | CC: ${b['cc']} | AI: ${b['ai']} | Hosp: ${b['hosp']}", style: const TextStyle(fontSize: 11)),
+                              trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                              onTap: () {
+                                Navigator.pop(ctx);
+                                _showBankAgentPerfListModal(context, "${b['name']} ($supervisorName)", List<Map<String, dynamic>>.from(b['agents']));
+                              },
+                            ),
+                          )).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            void _showBankAgentPerfListModal(BuildContext context, String headerTitle, List<Map<String, dynamic>> agents) {
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+                builder: (ctx) => Container(
+                  height: MediaQuery.of(context).size.height * 0.75,
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text("Agent Performance: $headerTitle", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                      const SizedBox(height: 6),
+                      const Text("Tap any Agent Name to open Full Agent Profile Report", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: ListView(
+                          children: agents.map((a) => Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            child: ListTile(
+                              title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              subtitle: Text("AC: ${_n(a['agentAcOpen'])} | Txn: ${_n(a['agentTxn'])} | APY: ${_n(a['agentApy'])} | CC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
+                              trailing: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF1E3A8A)),
+                              onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
+                            ),
+                          )).toList(),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
+          }
+
+          class AgentFullReportModal extends StatefulWidget {
+            final String userId;
+            const AgentFullReportModal({super.key, required this.userId});
+
+            @override
+            State<AgentFullReportModal> createState() => _AgentFullReportModalState();
+          }
+
+          class _AgentFullReportModalState extends State<AgentFullReportModal> {
+            bool isLoading = true;
+            Map<String, dynamic> reportData = {};
+
+            @override
+            void initState() {
+              super.initState();
+              _fetchAgentFullReport();
+            }
+
+            Future<void> _fetchAgentFullReport() async {
+              try {
+                final response = await callAppsScriptApi({
+                  "action": "getAgentFullProfileReport",
+                  "userId": widget.userId,
+                });
+                if (!mounted) return;
+                final res = jsonDecode(response.body);
+                if (res is Map && res['success'] == true) {
+                  setState(() => reportData = Map<String, dynamic>.from(res));
+                }
+              } catch (_) {}
+              finally {
+                if (mounted) setState(() => isLoading = false);
+              }
+            }
+
+            @override
+            Widget build(BuildContext context) {
+              if (isLoading) {
+                return const SizedBox(height: 300, child: Center(child: CircularProgressIndicator()));
+              }
+
+              final profile = reportData['profile'] is Map ? Map<String, dynamic>.from(reportData['profile']) : {};
+              final mis = reportData['mis'] is Map ? Map<String, dynamic>.from(reportData['mis']) : {};
+              final agentSummary = reportData['agentSummary'] is Map ? Map<String, dynamic>.from(reportData['agentSummary']) : {};
+              final List dailyLogs = reportData['dailyLogs'] is List ? reportData['dailyLogs'] : [];
+
+              return Container(
+                height: MediaQuery.of(context).size.height * 0.85,
+                padding: const EdgeInsets.all(20.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text("${profile['name'] ?? 'Agent Report'} (${profile['userId'] ?? widget.userId})",
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
+                        ),
+                        IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context)),
+                      ],
+                    ),
+                    const Divider(),
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          const Text("👤 AGENT PROFILE", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A))),
+                          const SizedBox(height: 6),
+                          Text("Bank: ${profile['bank']} | Branch: ${profile['branch']} | District: ${profile['district']} | State: ${profile['state']}", style: const TextStyle(fontSize: 12)),
+                          Text("Phone: ${profile['phone']} | Supervisor Staff ID: ${profile['bolStaffId']} | Status: ${profile['status']}", style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                          const SizedBox(height: 16),
+                          const Text("📊 MIS vs AGENT REPORTED PERFORMANCE", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A))),
+                          const SizedBox(height: 6),
+                          Table(
+                            border: TableBorder.all(color: Colors.grey.shade300),
+                            children: [
+                              const TableRow(
+                                decoration: BoxDecoration(color: Color(0xFFEFF6FF)),
+                                children: [
+                                  Padding(padding: EdgeInsets.all(6), child: Text("Metric", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
+                                  Padding(padding: EdgeInsets.all(6), child: Text("MIS Record", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
+                                  Padding(padding: EdgeInsets.all(6), child: Text("Agent Reported", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11))),
+                                ],
+                              ),
+                              _row("Accounts Opened", "${mis['acOpen'] ?? 0}", "${agentSummary['acOpen'] ?? 0}"),
+                              _row("Transactions", "${mis['txnCount'] ?? 0}", "${agentSummary['txnDone'] ?? 0}"),
+                              _row("APY", "${mis['apy'] ?? 0}", "${agentSummary['apy'] ?? 0}"),
+                              _row("PMJJBY", "${mis['pmjjby'] ?? 0}", "${agentSummary['pmjjby'] ?? 0}"),
+                              _row("PMSBY", "${mis['pmsby'] ?? 0}", "${agentSummary['pmsby'] ?? 0}"),
+                              _row("Re-EKYC", "-", "${agentSummary['reEkyc'] ?? 0}"),
+                              _row("Credit Card", "-", "${agentSummary['creditCard'] ?? 0}"),
+                              _row("AI Skill", "-", "${agentSummary['aiSkill'] ?? 0}"),
+                              _row("Hospicash", "-", "${agentSummary['hospicash'] ?? 0}"),
+                            ],
+                          ),
+                          const SizedBox(height: 16),
+                          const Text("📅 DAILY ATTENDANCE & PERFORMANCE LOGS", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A))),
+                          const SizedBox(height: 6),
+                          ...dailyLogs.map((log) => Card(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            child: Padding(
+                              padding: const EdgeInsets.all(10.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text("Date: ${log['date']} | 1st Login: ${log['fTime']} | EOD: ${log['lTime']}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                  const SizedBox(height: 4),
+                                  Text("AC: ${log['acOpen']} | Txn: ${log['txnDone']} | APY: ${log['apy']} | JJBY: ${log['pmjjby']} | SBY: ${log['pmsby']} | CC: ${log['creditCard']} | AI: ${log['aiSkill']} | Hosp: ${log['hospicash']}", style: const TextStyle(fontSize: 11, color: Colors.black87)),
+                                ],
+                              ),
+                            ),
+                          )),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            TableRow _row(String title, String misVal, String agentVal) {
+              return TableRow(
+                children: [
+                  Padding(padding: const EdgeInsets.all(6), child: Text(title, style: const TextStyle(fontSize: 11))),
+                  Padding(padding: const EdgeInsets.all(6), child: Text(misVal, style: const TextStyle(fontSize: 11))),
+                  Padding(padding: const EdgeInsets.all(6), child: Text(agentVal, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold))),
+                ],
               );
             }
           }
@@ -1052,627 +1726,6 @@ jobs:
             }
           }
 
-          class PerformanceTab extends StatefulWidget {
-            final String staffId;
-            final String roleLevel;
-            const PerformanceTab({super.key, required this.staffId, required this.roleLevel});
-
-            @override
-            State<PerformanceTab> createState() => PerformanceTabState();
-          }
-
-          class PerformanceTabState extends State<PerformanceTab> {
-            bool isLoading = true;
-            Map<String, dynamic> perfData = {};
-            int selectedMonth = DateTime.now().month;
-            int selectedYear = DateTime.now().year;
-            String selectedSupervisor = 'ALL';
-            String selectedBank = 'ALL';
-            String lastSyncTime = 'Never';
-            int sortColumnIndex = 0;
-            bool isAscending = false;
-
-            @override
-            void initState() {
-              super.initState();
-              fetchPerformance(forceRefresh: false);
-            }
-
-            Future<void> fetchPerformance({bool forceRefresh = false}) async {
-              final prefs = await SharedPreferences.getInstance();
-              final cacheKey = "cache_perf_${widget.staffId}_${selectedMonth}_$selectedYear";
-
-              if (!forceRefresh) {
-                final cachedStr = prefs.getString(cacheKey);
-                if (cachedStr != null && cachedStr.isNotEmpty) {
-                  try {
-                    final parsed = jsonDecode(cachedStr);
-                    if (parsed is Map && parsed['success'] == true) {
-                      setState(() {
-                        perfData = Map<String, dynamic>.from(parsed);
-                        lastSyncTime = prefs.getString("${cacheKey}_time") ?? 'Cached';
-                        isLoading = false;
-                      });
-                      return;
-                    }
-                  } catch (_) {}
-                }
-              }
-
-              setState(() => isLoading = true);
-              try {
-                final res = await callAppsScriptApi({
-                  "action": "getMonthlyPerformanceReport",
-                  "staffId": widget.staffId,
-                  "roleLevel": widget.roleLevel,
-                  "month": selectedMonth.toString(),
-                  "year": selectedYear.toString(),
-                });
-
-                if (!mounted) return;
-
-                final parsed = jsonDecode(res.body);
-                if (parsed is Map) {
-                  checkVersionUpdate(context, parsed);
-                  if (parsed['success'] == true) {
-                    final nowStr = "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
-                    await prefs.setString(cacheKey, res.body);
-                    await prefs.setString("${cacheKey}_time", nowStr);
-                    setState(() {
-                      perfData = Map<String, dynamic>.from(parsed);
-                      lastSyncTime = nowStr;
-                    });
-                  }
-                }
-              } catch (_) {}
-              finally {
-                if (mounted) setState(() => isLoading = false);
-              }
-            }
-
-            num _numVal(dynamic v) {
-              if (v == null) return 0;
-              if (v is num) return v;
-              return num.tryParse(v.toString()) ?? 0;
-            }
-
-            @override
-            Widget build(BuildContext context) {
-              if (isLoading && perfData.isEmpty) return const Center(child: CircularProgressIndicator());
-
-              List<Map<String, dynamic>> rawList = [];
-              if (perfData['agentTotals'] is List) {
-                rawList = (perfData['agentTotals'] as List).map((x) => Map<String, dynamic>.from(x is Map ? x : {})).toList();
-              }
-
-              Set<String> supervisorsSet = {'ALL'};
-              Set<String> banksSet = {'ALL'};
-
-              for (var a in rawList) {
-                final sup = (a['supervisorName'] ?? '').toString().trim();
-                final bnk = (a['bank'] ?? '').toString().trim();
-                if (sup.isNotEmpty) supervisorsSet.add(sup);
-                if (bnk.isNotEmpty) banksSet.add(bnk);
-              }
-
-              List<String> supervisorOptions = supervisorsSet.toList()..sort();
-              List<String> bankOptions = banksSet.toList()..sort();
-
-              if (!supervisorOptions.contains(selectedSupervisor)) selectedSupervisor = 'ALL';
-              if (!bankOptions.contains(selectedBank)) selectedBank = 'ALL';
-
-              List<Map<String, dynamic>> agentTotals = rawList.where((a) {
-                final sup = (a['supervisorName'] ?? '').toString().trim();
-                final bnk = (a['bank'] ?? '').toString().trim();
-                final matchSup = (selectedSupervisor == 'ALL' || sup == selectedSupervisor);
-                final matchBnk = (selectedBank == 'ALL' || bnk.toLowerCase() == selectedBank.toLowerCase());
-                return matchSup && matchBnk;
-              }).toList();
-
-              num totActiveDays = 0, totAcMis = 0, totAcAg = 0, totTxnMis = 0, totTxnAg = 0;
-              num totApyMis = 0, totApyAg = 0, totPmjjbyMis = 0, totPmjjbyAg = 0, totPmsbyMis = 0, totPmsbyAg = 0;
-              num totEkyc = 0, totCc = 0, totAi = 0;
-
-              for (var a in agentTotals) {
-                totActiveDays += _numVal(a['daysReported'] ?? a['activeDays']);
-                totAcMis += _numVal(a['misAcOpen']);
-                totAcAg += _numVal(a['agentAcOpen']);
-                totTxnMis += _numVal(a['misTxn']);
-                totTxnAg += _numVal(a['agentTxn']);
-                totApyMis += _numVal(a['misApy']);
-                totApyAg += _numVal(a['agentApy']);
-                totPmjjbyMis += _numVal(a['misPmjjby']);
-                totPmjjbyAg += _numVal(a['agentPmjjby']);
-                totPmsbyMis += _numVal(a['misPmsby']);
-                totPmsbyAg += _numVal(a['agentPmsby']);
-                totEkyc += _numVal(a['reEkyc']);
-                totCc += _numVal(a['creditCard']);
-                totAi += _numVal(a['aiSkill']);
-              }
-
-              agentTotals.sort((a, b) {
-                dynamic aV, bV;
-                switch (sortColumnIndex) {
-                  case 0: aV = (a['supervisorName'] ?? '').toString(); bV = (b['supervisorName'] ?? '').toString(); break;
-                  case 1: aV = (a['userId'] ?? '').toString(); bV = (b['userId'] ?? '').toString(); break;
-                  case 2: aV = (a['name'] ?? '').toString(); bV = (b['name'] ?? '').toString(); break;
-                  case 3: aV = (a['bank'] ?? '').toString(); bV = (b['bank'] ?? '').toString(); break;
-                  case 4: aV = (a['branch'] ?? '').toString(); bV = (b['branch'] ?? '').toString(); break;
-                  case 5: aV = _numVal(a['daysReported'] ?? a['activeDays']); bV = _numVal(b['daysReported'] ?? b['activeDays']); break;
-                  case 6: aV = _numVal(a['misAcOpen']); bV = _numVal(b['misAcOpen']); break;
-                  case 7: aV = _numVal(a['agentAcOpen']); bV = _numVal(b['agentAcOpen']); break;
-                  case 8: aV = _numVal(a['misTxn']); bV = _numVal(b['misTxn']); break;
-                  case 9: aV = _numVal(a['agentTxn']); bV = _numVal(b['agentTxn']); break;
-                  case 10: aV = _numVal(a['misApy']); bV = _numVal(b['misApy']); break;
-                  case 11: aV = _numVal(a['agentApy']); bV = _numVal(b['agentApy']); break;
-                  case 12: aV = _numVal(a['misPmjjby']); bV = _numVal(b['misPmjjby']); break;
-                  case 13: aV = _numVal(a['agentPmjjby']); bV = _numVal(b['agentPmjjby']); break;
-                  case 14: aV = _numVal(a['misPmsby']); bV = _numVal(b['misPmsby']); break;
-                  case 15: aV = _numVal(a['agentPmsby']); bV = _numVal(b['agentPmsby']); break;
-                  case 16: aV = _numVal(a['reEkyc']); bV = _numVal(b['reEkyc']); break;
-                  case 17: aV = _numVal(a['creditCard']); bV = _numVal(b['creditCard']); break;
-                  case 18: aV = _numVal(a['aiSkill']); bV = _numVal(b['aiSkill']); break;
-                  default: aV = 0; bV = 0;
-                }
-                return isAscending ? Comparable.compare(aV, bV) : Comparable.compare(bV, aV);
-              });
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Performance Report", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
-                        Text("Synced: $lastSyncTime", style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<int>(
-                            value: selectedMonth,
-                            decoration: const InputDecoration(labelText: "Month", border: OutlineInputBorder()),
-                            items: List.generate(12, (i) => DropdownMenuItem<int>(value: i + 1, child: Text("Month ${i + 1}"))),
-                            onChanged: (v) {
-                              setState(() => selectedMonth = v!);
-                              fetchPerformance(forceRefresh: true);
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<int>(
-                            value: selectedYear,
-                            decoration: const InputDecoration(labelText: "Year", border: OutlineInputBorder()),
-                            items: const [
-                              DropdownMenuItem<int>(value: 2024, child: Text("2024")),
-                              DropdownMenuItem<int>(value: 2025, child: Text("2025")),
-                              DropdownMenuItem<int>(value: 2026, child: Text("2026")),
-                              DropdownMenuItem<int>(value: 2027, child: Text("2027")),
-                            ],
-                            onChanged: (v) {
-                              setState(() => selectedYear = v!);
-                              fetchPerformance(forceRefresh: true);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: selectedSupervisor,
-                            decoration: const InputDecoration(labelText: "Filter Supervisor", border: OutlineInputBorder()),
-                            items: supervisorOptions.map((s) => DropdownMenuItem<String>(value: s, child: Text(s, overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (v) => setState(() => selectedSupervisor = v!),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: selectedBank,
-                            decoration: const InputDecoration(labelText: "Filter Bank", border: OutlineInputBorder()),
-                            items: bankOptions.map((b) => DropdownMenuItem<String>(value: b, child: Text(b, overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (v) => setState(() => selectedBank = v!),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(const Color(0xFF1E3A8A)),
-                        sortColumnIndex: sortColumnIndex,
-                        sortAscending: isAscending,
-                        columns: [
-                          _col("Supervisor Name 🔽", 0),
-                          _col("Agent ID 🔽", 1),
-                          _col("Name 🔽", 2),
-                          _col("Bank 🔽", 3),
-                          _col("Branch 🔽", 4),
-                          _col("Active Days 🔽", 5),
-                          _col("AC (MIS) 🔽", 6),
-                          _col("AC (Agent) 🔽", 7),
-                          _col("Txn (MIS) 🔽", 8),
-                          _col("Txn (Agent) 🔽", 9),
-                          _col("APY (MIS) 🔽", 10),
-                          _col("APY (Agent) 🔽", 11),
-                          _col("PMJJBY (MIS) 🔽", 12),
-                          _col("PMJJBY (Agent) 🔽", 13),
-                          _col("PMSBY (MIS) 🔽", 14),
-                          _col("PMSBY (Agent) 🔽", 15),
-                          _col("Re-EKYC 🔽", 16),
-                          _col("Credit Card 🔽", 17),
-                          _col("AI Skill", 18),
-                        ],
-                        rows: [
-                          DataRow(
-                            color: WidgetStateProperty.all(const Color(0xFFFEF08A)),
-                            cells: [
-                              const DataCell(Text("TOTAL (FILTERED)", style: TextStyle(fontWeight: FontWeight.bold))),
-                              const DataCell(Text("-")),
-                              const DataCell(Text("-")),
-                              const DataCell(Text("-")),
-                              const DataCell(Text("-")),
-                              DataCell(Text("$totActiveDays", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totAcMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totAcAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totTxnMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totTxnAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totApyMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totApyAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmjjbyMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmjjbyAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmsbyMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmsbyAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totEkyc", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totCc", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totAi", style: const TextStyle(fontWeight: FontWeight.bold))),
-                            ],
-                          ),
-                          ...agentTotals.map((a) {
-                            return DataRow(
-                              cells: [
-                                DataCell(Text("${a['supervisorName'] ?? 'General Supervisor'}")),
-                                DataCell(Text("${a['userId'] ?? ''}")),
-                                DataCell(Text("${a['name'] ?? ''}")),
-                                DataCell(Text("${a['bank'] ?? ''}")),
-                                DataCell(Text("${a['branch'] ?? ''}")),
-                                DataCell(Text("${a['daysReported'] ?? a['activeDays'] ?? 0}")),
-                                DataCell(Text("${a['misAcOpen'] ?? 0}")),
-                                DataCell(Text("${a['agentAcOpen'] ?? 0}")),
-                                DataCell(Text("${a['misTxn'] ?? 0}")),
-                                DataCell(Text("${a['agentTxn'] ?? 0}")),
-                                DataCell(Text("${a['misApy'] ?? 0}")),
-                                DataCell(Text("${a['agentApy'] ?? 0}")),
-                                DataCell(Text("${a['misPmjjby'] ?? 0}")),
-                                DataCell(Text("${a['agentPmjjby'] ?? 0}")),
-                                DataCell(Text("${a['misPmsby'] ?? 0}")),
-                                DataCell(Text("${a['agentPmsby'] ?? 0}")),
-                                DataCell(Text("${a['reEkyc'] ?? 0}")),
-                                DataCell(Text("${a['creditCard'] ?? 0}")),
-                                DataCell(Text("${a['aiSkill'] ?? 0}")),
-                              ],
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            DataColumn _col(String label, int index) {
-              return DataColumn(
-                label: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                onSort: (idx, asc) => setState(() {
-                  sortColumnIndex = index;
-                  isAscending = asc;
-                }),
-              );
-            }
-          }
-
-          class SummaryTab extends StatefulWidget {
-            final String staffId;
-            final String roleLevel;
-            const SummaryTab({super.key, required this.staffId, required this.roleLevel});
-
-            @override
-            State<SummaryTab> createState() => SummaryTabState();
-          }
-
-          class SummaryTabState extends State<SummaryTab> {
-            bool isLoading = true;
-            Map<String, dynamic> perfData = {};
-            int selectedMonth = DateTime.now().month;
-            int selectedYear = DateTime.now().year;
-            String selectedSupervisor = 'ALL';
-            String selectedBank = 'ALL';
-            String lastSyncTime = 'Never';
-            int sortColumnIndex = 0;
-            bool isAscending = false;
-
-            @override
-            void initState() {
-              super.initState();
-              fetchSummary(forceRefresh: false);
-            }
-
-            Future<void> fetchSummary({bool forceRefresh = false}) async {
-              final prefs = await SharedPreferences.getInstance();
-              final cacheKey = "cache_summary_${widget.staffId}_${selectedMonth}_$selectedYear";
-
-              if (!forceRefresh) {
-                final cachedStr = prefs.getString(cacheKey);
-                if (cachedStr != null && cachedStr.isNotEmpty) {
-                  try {
-                    final parsed = jsonDecode(cachedStr);
-                    if (parsed is Map && parsed['success'] == true) {
-                      setState(() {
-                        perfData = Map<String, dynamic>.from(parsed);
-                        lastSyncTime = prefs.getString("${cacheKey}_time") ?? 'Cached';
-                        isLoading = false;
-                      });
-                      return;
-                    }
-                  } catch (_) {}
-                }
-              }
-
-              setState(() => isLoading = true);
-              try {
-                final res = await callAppsScriptApi({
-                  "action": "getMonthlyPerformanceReport",
-                  "staffId": widget.staffId,
-                  "roleLevel": widget.roleLevel,
-                  "month": selectedMonth.toString(),
-                  "year": selectedYear.toString(),
-                });
-
-                if (!mounted) return;
-
-                final parsed = jsonDecode(res.body);
-                if (parsed is Map) {
-                  checkVersionUpdate(context, parsed);
-                  if (parsed['success'] == true) {
-                    final nowStr = "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
-                    await prefs.setString(cacheKey, res.body);
-                    await prefs.setString("${cacheKey}_time", nowStr);
-                    setState(() {
-                      perfData = Map<String, dynamic>.from(parsed);
-                      lastSyncTime = nowStr;
-                    });
-                  }
-                }
-              } catch (_) {}
-              finally {
-                if (mounted) setState(() => isLoading = false);
-              }
-            }
-
-            num _numVal(dynamic v) {
-              if (v == null) return 0;
-              if (v is num) return v;
-              return num.tryParse(v.toString()) ?? 0;
-            }
-
-            @override
-            Widget build(BuildContext context) {
-              if (isLoading && perfData.isEmpty) return const Center(child: CircularProgressIndicator());
-
-              List<Map<String, dynamic>> rawList = [];
-              if (perfData['agentTotals'] is List) {
-                rawList = (perfData['agentTotals'] as List).map((x) => Map<String, dynamic>.from(x is Map ? x : {})).toList();
-              }
-
-              Set<String> supervisorsSet = {'ALL'};
-              Set<String> banksSet = {'ALL'};
-
-              for (var a in rawList) {
-                final sup = (a['supervisorName'] ?? '').toString().trim();
-                final bnk = (a['bank'] ?? '').toString().trim();
-                if (sup.isNotEmpty) supervisorsSet.add(sup);
-                if (bnk.isNotEmpty) banksSet.add(bnk);
-              }
-
-              List<String> supervisorOptions = supervisorsSet.toList()..sort();
-              List<String> bankOptions = banksSet.toList()..sort();
-
-              if (!supervisorOptions.contains(selectedSupervisor)) selectedSupervisor = 'ALL';
-              if (!bankOptions.contains(selectedBank)) selectedBank = 'ALL';
-
-              List<Map<String, dynamic>> agentTotals = rawList.where((a) {
-                final sup = (a['supervisorName'] ?? '').toString().trim();
-                final bnk = (a['bank'] ?? '').toString().trim();
-                final matchSup = (selectedSupervisor == 'ALL' || sup == selectedSupervisor);
-                final matchBnk = (selectedBank == 'ALL' || bnk.toLowerCase() == selectedBank.toLowerCase());
-                return matchSup && matchBnk;
-              }).toList();
-
-              num totActiveDays = 0, totAcMis = 0, totAcAg = 0, totTxnMis = 0, totTxnAg = 0;
-              num totApyMis = 0, totApyAg = 0, totPmjjbyMis = 0, totPmjjbyAg = 0, totPmsbyMis = 0, totPmsbyAg = 0;
-              num totEkyc = 0, totCc = 0, totAi = 0;
-
-              for (var a in agentTotals) {
-                totActiveDays += _numVal(a['daysReported'] ?? a['activeDays']);
-                totAcMis += _numVal(a['misAcOpen']);
-                totAcAg += _numVal(a['agentAcOpen']);
-                totTxnMis += _numVal(a['misTxn']);
-                totTxnAg += _numVal(a['agentTxn']);
-                totApyMis += _numVal(a['misApy']);
-                totApyAg += _numVal(a['agentApy']);
-                totPmjjbyMis += _numVal(a['misPmjjby']);
-                totPmjjbyAg += _numVal(a['agentPmjjby']);
-                totPmsbyMis += _numVal(a['misPmsby']);
-                totPmsbyAg += _numVal(a['agentPmsby']);
-                totEkyc += _numVal(a['reEkyc']);
-                totCc += _numVal(a['creditCard']);
-                totAi += _numVal(a['aiSkill']);
-              }
-
-              agentTotals.sort((a, b) {
-                dynamic aV, bV;
-                switch (sortColumnIndex) {
-                  case 0: aV = (a['userId'] ?? '').toString(); bV = (b['userId'] ?? '').toString(); break;
-                  case 1: aV = (a['name'] ?? '').toString(); bV = (b['name'] ?? '').toString(); break;
-                  case 2: aV = (a['bank'] ?? '').toString(); bV = (b['bank'] ?? '').toString(); break;
-                  case 3: aV = (a['branch'] ?? '').toString(); bV = (b['branch'] ?? '').toString(); break;
-                  case 4: aV = _numVal(a['daysReported'] ?? a['activeDays']); bV = _numVal(b['daysReported'] ?? b['activeDays']); break;
-                  case 5: aV = _numVal(a['misAcOpen']); bV = _numVal(b['misAcOpen']); break;
-                  case 6: aV = _numVal(a['agentAcOpen']); bV = _numVal(b['agentAcOpen']); break;
-                  case 7: aV = _numVal(a['misTxn']); bV = _numVal(b['misTxn']); break;
-                  case 8: aV = _numVal(a['agentTxn']); bV = _numVal(b['agentTxn']); break;
-                  case 9: aV = _numVal(a['misApy']); bV = _numVal(b['misApy']); break;
-                  case 10: aV = _numVal(a['agentApy']); bV = _numVal(b['agentApy']); break;
-                  case 11: aV = _numVal(a['misPmjjby']); bV = _numVal(b['misPmjjby']); break;
-                  case 12: aV = _numVal(a['agentPmjjby']); bV = _numVal(b['agentPmjjby']); break;
-                  case 13: aV = _numVal(a['misPmsby']); bV = _numVal(b['misPmsby']); break;
-                  case 14: aV = _numVal(a['agentPmsby']); bV = _numVal(b['agentPmsby']); break;
-                  case 15: aV = _numVal(a['reEkyc']); bV = _numVal(b['reEkyc']); break;
-                  case 16: aV = _numVal(a['creditCard']); bV = _numVal(b['creditCard']); break;
-                  case 17: aV = _numVal(a['aiSkill']); bV = _numVal(b['aiSkill']); break;
-                  default: aV = 0; bV = 0;
-                }
-                return isAscending ? Comparable.compare(aV, bV) : Comparable.compare(bV, aV);
-              });
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text("Summary Report", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E3A8A))),
-                        Text("Synced: $lastSyncTime", style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: selectedSupervisor,
-                            decoration: const InputDecoration(labelText: "Filter Supervisor", border: OutlineInputBorder()),
-                            items: supervisorOptions.map((s) => DropdownMenuItem<String>(value: s, child: Text(s, overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (v) => setState(() => selectedSupervisor = v!),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: selectedBank,
-                            decoration: const InputDecoration(labelText: "Filter Bank", border: OutlineInputBorder()),
-                            items: bankOptions.map((b) => DropdownMenuItem<String>(value: b, child: Text(b, overflow: TextOverflow.ellipsis))).toList(),
-                            onChanged: (v) => setState(() => selectedBank = v!),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(const Color(0xFF1E3A8A)),
-                        sortColumnIndex: sortColumnIndex,
-                        sortAscending: isAscending,
-                        columns: [
-                          _col("Agent ID 🔽", 0),
-                          _col("Name 🔽", 1),
-                          _col("Bank 🔽", 2),
-                          _col("Branch 🔽", 3),
-                          _col("Active Days 🔽", 4),
-                          _col("AC (MIS) 🔽", 5),
-                          _col("AC (Agent) 🔽", 6),
-                          _col("Txn (MIS) 🔽", 7),
-                          _col("Txn (Agent) 🔽", 8),
-                          _col("APY (MIS) 🔽", 9),
-                          _col("APY (Agent) 🔽", 10),
-                          _col("PMJJBY (MIS) 🔽", 11),
-                          _col("PMJJBY (Agent) 🔽", 12),
-                          _col("PMSBY (MIS) 🔽", 13),
-                          _col("PMSBY (Agent) 🔽", 14),
-                          _col("Re-EKYC 🔽", 15),
-                          _col("Credit Card 🔽", 16),
-                          _col("AI Skill", 17),
-                        ],
-                        rows: [
-                          DataRow(
-                            color: WidgetStateProperty.all(const Color(0xFFFEF08A)),
-                            cells: [
-                              const DataCell(Text("TOTAL (FILTERED)", style: TextStyle(fontWeight: FontWeight.bold))),
-                              const DataCell(Text("-")),
-                              const DataCell(Text("-")),
-                              const DataCell(Text("-")),
-                              DataCell(Text("$totActiveDays", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totAcMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totAcAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totTxnMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totTxnAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totApyMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totApyAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmjjbyMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmjjbyAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmsbyMis", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totPmsbyAg", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totEkyc", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totCc", style: const TextStyle(fontWeight: FontWeight.bold))),
-                              DataCell(Text("$totAi", style: const TextStyle(fontWeight: FontWeight.bold))),
-                            ],
-                          ),
-                          ...agentTotals.map((a) {
-                            return DataRow(
-                              cells: [
-                                DataCell(Text("${a['userId'] ?? ''}")),
-                                DataCell(Text("${a['name'] ?? ''}")),
-                                DataCell(Text("${a['bank'] ?? ''}")),
-                                DataCell(Text("${a['branch'] ?? ''}")),
-                                DataCell(Text("${a['daysReported'] ?? a['activeDays'] ?? 0}")),
-                                DataCell(Text("${a['misAcOpen'] ?? 0}")),
-                                DataCell(Text("${a['agentAcOpen'] ?? 0}")),
-                                DataCell(Text("${a['misTxn'] ?? 0}")),
-                                DataCell(Text("${a['agentTxn'] ?? 0}")),
-                                DataCell(Text("${a['misApy'] ?? 0}")),
-                                DataCell(Text("${a['agentApy'] ?? 0}")),
-                                DataCell(Text("${a['misPmjjby'] ?? 0}")),
-                                DataCell(Text("${a['agentPmjjby'] ?? 0}")),
-                                DataCell(Text("${a['misPmsby'] ?? 0}")),
-                                DataCell(Text("${a['agentPmsby'] ?? 0}")),
-                                DataCell(Text("${a['reEkyc'] ?? 0}")),
-                                DataCell(Text("${a['creditCard'] ?? 0}")),
-                                DataCell(Text("${a['aiSkill'] ?? 0}")),
-                              ],
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            DataColumn _col(String label, int index) {
-              return DataColumn(
-                label: Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                onSort: (idx, asc) => setState(() {
-                  sortColumnIndex = index;
-                  isAscending = asc;
-                }),
-              );
-            }
-          }
-
           class GovernanceTab extends StatefulWidget {
             final String staffId;
             final String roleLevel;
@@ -1766,5 +1819,5 @@ jobs:
       - name: Upload Monitoring Tool APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Atyati_NE_BC_Monitoring_Tool_v1.1
+          name: Atyati_NE_BC_Monitoring_Tool_v1.2
           path: atyati_staff_app/build/app/outputs/flutter-apk/app-release.apk
