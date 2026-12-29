@@ -53,7 +53,7 @@ jobs:
 
           const String APP_TITLE = "Atyati NE BC Monitoring Tool";
           const String APP_VERSION = "1.1";
-          const String GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyJDxcAwYMlaOaMYbtn8_7r1-ep7Yqp8MvZoTgfWlXk09cRb6nq19648qQFZ16FNcYh/exec";
+          const String GOOGLE_WEB_APP_URL = "[suspicious link removed]";
 
           Future<http.Response> callAppsScriptApi(Map<String, String> queryParams) async {
             final params = Map<String, String>.from(queryParams);
@@ -673,25 +673,32 @@ jobs:
                         color: const Color(0xFFEFF6FF),
                         child: Padding(
                           padding: const EdgeInsets.all(12.0),
-                          child: Row(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(s['staffName'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                                    Text("Total BCs: ${s['totalBc']}", style: const TextStyle(fontSize: 11, color: Colors.grey)),
-                                  ],
-                                ),
-                              ),
                               Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      s['staffName'],
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A)),
+                                    ),
+                                  ),
+                                  Text(
+                                    "Total BCs: ${s['totalBc']}",
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.black87),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
                                 children: [
                                   _badge("OnTime", "${s['onTime']}", Colors.green),
-                                  const SizedBox(width: 4),
                                   _badge("Late", "${s['late']}", Colors.orange),
-                                  const SizedBox(width: 4),
                                   _badge("Pend", "${s['pending']}", Colors.red),
-                                  const SizedBox(width: 4),
                                   _badge("EOD", "${s['eodDone']}", Colors.blue),
                                 ],
                               ),
@@ -750,11 +757,12 @@ jobs:
                                               textAlign: TextAlign.center,
                                               style: const TextStyle(fontSize: 11, color: Colors.grey)),
                                           const SizedBox(height: 8),
-                                          Row(
-                                            mainAxisAlignment: MainAxisAlignment.center,
+                                          Wrap(
+                                            alignment: WrapAlignment.center,
+                                            spacing: 8,
+                                            runSpacing: 4,
                                             children: [
                                               _badge(fTime == 'Pending' ? '1st Login: Pending' : '1st Login: $fTime', '', fTime == 'Pending' ? Colors.red : (isOnTime ? Colors.green : Colors.orange)),
-                                              const SizedBox(width: 8),
                                               _badge(lTime == 'Pending' ? 'EOD: Pending' : 'EOD: Submitted', '', lTime == 'Pending' ? Colors.red : Colors.blue),
                                             ],
                                           ),
