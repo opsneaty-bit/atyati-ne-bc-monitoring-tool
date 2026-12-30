@@ -53,7 +53,7 @@ jobs:
 
           const String APP_TITLE = "Atyati NE BC Monitoring Tool";
           const String APP_VERSION = "1.4";
-          const String GOOGLE_WEB_APP_URL = "[suspicious link removed]";
+          const String GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxpu7PgdtbkpxIqGtAGWnUy5208OwAV_o6F2yX37Gy1Ogdb_BJzUrX9kWbM3L83XpHS7g/exec";
 
           Future<http.Response> callAppsScriptApi(Map<String, String> queryParams) async {
             final params = Map<String, String>.from(queryParams);
