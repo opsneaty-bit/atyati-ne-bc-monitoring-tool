@@ -36,7 +36,7 @@ jobs:
           p = 'android/app/src/main/AndroidManifest.xml'
           content = open(p).read()
           if 'android.permission.INTERNET' not in content:
-              content = re.sub(r'(<manifest[^>]*>)', r'\1\n    <uses-permission android:name=\"android.permission.INTERNET\"/>', content)
+              content = re.sub(r'(\<manifest[^\>]*\>)', r'\1\n    <uses-permission android:name=\"android.permission.INTERNET\"/>', content)
               open(p, 'w').write(content)
           "
 
@@ -60,15 +60,12 @@ jobs:
             params['appVersion'] = APP_VERSION;
             final uri = Uri.parse(GOOGLE_WEB_APP_URL).replace(queryParameters: params);
             final response = await http.get(uri).timeout(const Duration(seconds: 30));
-
             if (response.statusCode != 200) {
               throw Exception('Server returned HTTP ${response.statusCode}.');
             }
-
             if (response.body.trim().isEmpty) {
               throw Exception('Server returned an empty response.');
             }
-
             return response;
           }
 
@@ -178,27 +175,21 @@ jobs:
             Future<void> login() async {
               final id = staffIdController.text.trim();
               final pass = passwordController.text.trim();
-
               if (id.isEmpty || pass.isEmpty) {
                 setState(() => errorMsg = "Please enter Staff ID and Password.");
                 return;
               }
-
               setState(() { isLoading = true; errorMsg = ''; });
-
               try {
                 final response = await callAppsScriptApi({
                   "action": "authenticateStaff",
                   "staffId": id,
                   "password": pass,
                 });
-
                 if (!mounted) return;
-
                 final res = jsonDecode(response.body);
                 if (res is Map) {
                   checkVersionUpdate(context, res);
-
                   if (res['success'] == true) {
                     final String sId = res['staffId']?.toString() ?? id;
                     final String sName = res['staffName']?.toString() ?? 'Staff';
@@ -230,7 +221,6 @@ jobs:
               await prefs.setString('staffName', sName);
               await prefs.setString('roleLevel', role);
               await prefs.setString('territory', territory);
-
               if (!mounted) return;
               Navigator.pushReplacement(
                 context,
@@ -300,7 +290,6 @@ jobs:
                               onPressed: isResetting ? null : () async {
                                 final newP = newPassController.text.trim();
                                 final confP = confirmPassController.text.trim();
-
                                 if (newP.isEmpty || confP.isEmpty) {
                                   setDialogState(() => dialogError = "Please fill both password fields.");
                                   return;
@@ -313,7 +302,6 @@ jobs:
                                   setDialogState(() => dialogError = "Passwords do not match.");
                                   return;
                                 }
-
                                 setDialogState(() { isResetting = true; dialogError = ''; });
                                 try {
                                   final response = await callAppsScriptApi({
@@ -449,7 +437,6 @@ jobs:
           class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             int _currentIndex = 0;
             bool isRefreshing = false;
-
             final GlobalKey<AttendanceTabState> _attendanceKey = GlobalKey();
             final GlobalKey<PerformanceTabState> _perfKey = GlobalKey();
             final GlobalKey<RosterTabState> _rosterKey = GlobalKey();
@@ -559,7 +546,6 @@ jobs:
             Future<void> fetchAttendance({bool forceRefresh = false}) async {
               final prefs = await SharedPreferences.getInstance();
               final cacheKey = "cache_attendance_${widget.staffId}";
-
               if (!forceRefresh) {
                 final cachedStr = prefs.getString(cacheKey);
                 if (cachedStr != null && cachedStr.isNotEmpty) {
@@ -576,7 +562,6 @@ jobs:
                   } catch (_) {}
                 }
               }
-
               setState(() => isLoading = true);
               try {
                 final res = await callAppsScriptApi({
@@ -584,9 +569,7 @@ jobs:
                   "staffId": widget.staffId,
                   "roleLevel": widget.roleLevel,
                 });
-
                 if (!mounted) return;
-
                 final parsed = jsonDecode(res.body);
                 if (parsed is Map) {
                   checkVersionUpdate(context, parsed);
@@ -611,13 +594,10 @@ jobs:
             @override
             Widget build(BuildContext context) {
               if (isLoading && data.isEmpty) return const Center(child: CircularProgressIndicator());
-
               List<dynamic> rawAgents = data['allAgentsAudit'] is List ? data['allAgentsAudit'] : [];
-
               Map<String, Map<String, dynamic>> staffSummaries = {};
               Map<String, Map<String, dynamic>> bankSummaries = {};
               int totalBcAll = 0, onTimeAll = 0, lateAll = 0, pendingAll = 0, eodAll = 0;
-
               num todayAc = 0, todayTxn = 0, todayEkyc = 0, todayApy = 0, todayJjby = 0, todaySby = 0, todayCc = 0, todayAi = 0, todayHosp = 0;
 
               for (var raw in rawAgents) {
@@ -1006,7 +986,6 @@ jobs:
             Future<void> fetchPerformance({bool forceRefresh = false}) async {
               final prefs = await SharedPreferences.getInstance();
               final cacheKey = "cache_perf_${widget.staffId}_${selectedMonth}_$selectedYear";
-
               if (!forceRefresh) {
                 final cachedStr = prefs.getString(cacheKey);
                 if (cachedStr != null && cachedStr.isNotEmpty) {
@@ -1023,7 +1002,6 @@ jobs:
                   } catch (_) {}
                 }
               }
-
               setState(() => isLoading = true);
               try {
                 final res = await callAppsScriptApi({
@@ -1033,9 +1011,7 @@ jobs:
                   "month": selectedMonth.toString(),
                   "year": selectedYear.toString(),
                 });
-
                 if (!mounted) return;
-
                 final parsed = jsonDecode(res.body);
                 if (parsed is Map) {
                   checkVersionUpdate(context, parsed);
@@ -1060,15 +1036,14 @@ jobs:
             @override
             Widget build(BuildContext context) {
               if (isLoading && perfData.isEmpty) return const Center(child: CircularProgressIndicator());
-
               List<Map<String, dynamic>> rawList = [];
               if (perfData['agentTotals'] is List) {
                 rawList = (perfData['agentTotals'] as List).map((x) => Map<String, dynamic>.from(x is Map ? x : {})).toList();
               }
-
-              num totActiveDays = 0, totAcMis = 0, totAcAg = 0, totTxnMis = 0, totTxnAg = 0;
+              num totAcMis = 0, totAcAg = 0, totTxnMis = 0, totTxnAg = 0;
               num totApyMis = 0, totApyAg = 0, totPmjjbyMis = 0, totPmjjbyAg = 0, totPmsbyMis = 0, totPmsbyAg = 0;
-              num totEkyc = 0, totCc = 0, totAi = 0, totHosp = 0;
+              num totEkycMis = 0, totEkycAg = 0;
+              num totCc = 0, totAi = 0, totHosp = 0;
 
               Map<String, Map<String, dynamic>> staffPerfMap = {};
               Map<String, Map<String, dynamic>> bankPerfMap = {};
@@ -1077,50 +1052,78 @@ jobs:
                 final sup = (a['supervisorName'] ?? 'General Supervisor').toString();
                 final bnk = (a['bank'] ?? 'Unknown Bank').toString();
 
-                totActiveDays += _n(a['daysReported']);
-                totAcMis += _n(a['misAcOpen']);
-                totAcAg += _n(a['agentAcOpen']);
-                totTxnMis += _n(a['misTxn']);
-                totTxnAg += _n(a['agentTxn']);
-                totApyMis += _n(a['misApy']);
-                totApyAg += _n(a['agentApy']);
-                totPmjjbyMis += _n(a['misPmjjby']);
-                totPmjjbyAg += _n(a['agentPmjjby']);
-                totPmsbyMis += _n(a['misPmsby']);
-                totPmsbyAg += _n(a['agentPmsby']);
-                totEkyc += _n(a['reEkyc']);
-                totCc += _n(a['creditCard']);
-                totAi += _n(a['aiSkill']);
-                totHosp += _n(a['hospicash']);
+                final acAg = _n(a['agentAcOpen']);
+                final acMis = _n(a['misAcOpen']);
+                final txnAg = _n(a['agentTxn']);
+                final txnMis = _n(a['misTxn']);
+                final apyAg = _n(a['agentApy']);
+                final apyMis = _n(a['misApy']);
+                final pmjjbyAg = _n(a['agentPmjjby']);
+                final pmjjbyMis = _n(a['misPmjjby']);
+                final pmsbyAg = _n(a['agentPmsby']);
+                final pmsbyMis = _n(a['misPmsby']);
+                final ekycAg = _n(a['reEkyc'] ?? a['agentReEkyc']);
+                final ekycMis = _n(a['misReEkyc']);
+                final cc = _n(a['creditCard']);
+                final ai = _n(a['aiSkill']);
+                final hosp = _n(a['hospicash']);
+
+                totAcAg += acAg; totAcMis += acMis;
+                totTxnAg += txnAg; totTxnMis += txnMis;
+                totApyAg += apyAg; totApyMis += apyMis;
+                totPmjjbyAg += pmjjbyAg; totPmjjbyMis += pmjjbyMis;
+                totPmsbyAg += pmsbyAg; totPmsbyMis += pmsbyMis;
+                totEkycAg += ekycAg; totEkycMis += ekycMis;
+                totCc += cc; totAi += ai; totHosp += hosp;
 
                 if (!staffPerfMap.containsKey(sup)) {
-                  staffPerfMap[sup] = {'name': sup, 'acAg': 0, 'txnAg': 0, 'apyAg': 0, 'pmjjbyAg': 0, 'pmsbyAg': 0, 'ekyc': 0, 'cc': 0, 'ai': 0, 'hosp': 0, 'agents': <Map<String, dynamic>>[]};
+                  staffPerfMap[sup] = {
+                    'name': sup,
+                    'acAg': 0, 'acMis': 0,
+                    'txnAg': 0, 'txnMis': 0,
+                    'apyAg': 0, 'apyMis': 0,
+                    'pmjjbyAg': 0, 'pmjjbyMis': 0,
+                    'pmsbyAg': 0, 'pmsbyMis': 0,
+                    'ekycAg': 0, 'ekycMis': 0,
+                    'cc': 0, 'ai': 0, 'hosp': 0,
+                    'agents': <Map<String, dynamic>>[]
+                  };
                 }
                 final s = staffPerfMap[sup]!;
-                s['acAg'] = (s['acAg'] as num) + _n(a['agentAcOpen']);
-                s['txnAg'] = (s['txnAg'] as num) + _n(a['agentTxn']);
-                s['apyAg'] = (s['apyAg'] as num) + _n(a['agentApy']);
-                s['pmjjbyAg'] = (s['pmjjbyAg'] as num) + _n(a['agentPmjjby']);
-                s['pmsbyAg'] = (s['pmsbyAg'] as num) + _n(a['agentPmsby']);
-                s['ekyc'] = (s['ekyc'] as num) + _n(a['reEkyc']);
-                s['cc'] = (s['cc'] as num) + _n(a['creditCard']);
-                s['ai'] = (s['ai'] as num) + _n(a['aiSkill']);
-                s['hosp'] = (s['hosp'] as num) + _n(a['hospicash']);
+                s['acAg'] = (s['acAg'] as num) + acAg; s['acMis'] = (s['acMis'] as num) + acMis;
+                s['txnAg'] = (s['txnAg'] as num) + txnAg; s['txnMis'] = (s['txnMis'] as num) + txnMis;
+                s['apyAg'] = (s['apyAg'] as num) + apyAg; s['apyMis'] = (s['apyMis'] as num) + apyMis;
+                s['pmjjbyAg'] = (s['pmjjbyAg'] as num) + pmjjbyAg; s['pmjjbyMis'] = (s['pmjjbyMis'] as num) + pmjjbyMis;
+                s['pmsbyAg'] = (s['pmsbyAg'] as num) + pmsbyAg; s['pmsbyMis'] = (s['pmsbyMis'] as num) + pmsbyMis;
+                s['ekycAg'] = (s['ekycAg'] as num) + ekycAg; s['ekycMis'] = (s['ekycMis'] as num) + ekycMis;
+                s['cc'] = (s['cc'] as num) + cc;
+                s['ai'] = (s['ai'] as num) + ai;
+                s['hosp'] = (s['hosp'] as num) + hosp;
                 (s['agents'] as List<Map<String, dynamic>>).add(a);
 
                 if (!bankPerfMap.containsKey(bnk)) {
-                  bankPerfMap[bnk] = {'name': bnk, 'acAg': 0, 'txnAg': 0, 'apyAg': 0, 'pmjjbyAg': 0, 'pmsbyAg': 0, 'ekyc': 0, 'cc': 0, 'ai': 0, 'hosp': 0, 'agents': <Map<String, dynamic>>[]};
+                  bankPerfMap[bnk] = {
+                    'name': bnk,
+                    'acAg': 0, 'acMis': 0,
+                    'txnAg': 0, 'txnMis': 0,
+                    'apyAg': 0, 'apyMis': 0,
+                    'pmjjbyAg': 0, 'pmjjbyMis': 0,
+                    'pmsbyAg': 0, 'pmsbyMis': 0,
+                    'ekycAg': 0, 'ekycMis': 0,
+                    'cc': 0, 'ai': 0, 'hosp': 0,
+                    'agents': <Map<String, dynamic>>[]
+                  };
                 }
                 final b = bankPerfMap[bnk]!;
-                b['acAg'] = (b['acAg'] as num) + _n(a['agentAcOpen']);
-                b['txnAg'] = (b['txnAg'] as num) + _n(a['agentTxn']);
-                b['apyAg'] = (b['apyAg'] as num) + _n(a['agentApy']);
-                b['pmjjbyAg'] = (b['pmjjbyAg'] as num) + _n(a['agentPmjjby']);
-                b['pmsbyAg'] = (b['pmsbyAg'] as num) + _n(a['agentPmsby']);
-                b['ekyc'] = (b['ekyc'] as num) + _n(a['reEkyc']);
-                b['cc'] = (b['cc'] as num) + _n(a['creditCard']);
-                b['ai'] = (b['ai'] as num) + _n(a['aiSkill']);
-                b['hosp'] = (b['hosp'] as num) + _n(a['hospicash']);
+                b['acAg'] = (b['acAg'] as num) + acAg; b['acMis'] = (b['acMis'] as num) + acMis;
+                b['txnAg'] = (b['txnAg'] as num) + txnAg; b['txnMis'] = (b['txnMis'] as num) + txnMis;
+                b['apyAg'] = (b['apyAg'] as num) + apyAg; b['apyMis'] = (b['apyMis'] as num) + apyMis;
+                b['pmjjbyAg'] = (b['pmjjbyAg'] as num) + pmjjbyAg; b['pmjjbyMis'] = (b['pmjjbyMis'] as num) + pmjjbyMis;
+                b['pmsbyAg'] = (b['pmsbyAg'] as num) + pmsbyAg; b['pmsbyMis'] = (b['pmsbyMis'] as num) + pmsbyMis;
+                b['ekycAg'] = (b['ekycAg'] as num) + ekycAg; b['ekycMis'] = (b['ekycMis'] as num) + ekycMis;
+                b['cc'] = (b['cc'] as num) + cc;
+                b['ai'] = (b['ai'] as num) + ai;
+                b['hosp'] = (b['hosp'] as num) + hosp;
                 (b['agents'] as List<Map<String, dynamic>>).add(a);
               }
 
@@ -1180,13 +1183,12 @@ jobs:
                               spacing: 12,
                               runSpacing: 8,
                               children: [
-                                _perfItem("Active Days", "$totActiveDays"),
                                 _perfItem("AC (Agent/MIS)", "$totAcAg / $totAcMis"),
                                 _perfItem("Txn (Agent/MIS)", "$totTxnAg / $totTxnMis"),
                                 _perfItem("APY (Agent/MIS)", "$totApyAg / $totApyMis"),
                                 _perfItem("PMJJBY (Agent/MIS)", "$totPmjjbyAg / $totPmjjbyMis"),
                                 _perfItem("PMSBY (Agent/MIS)", "$totPmsbyAg / $totPmsbyMis"),
-                                _perfItem("Re-EKYC", "$totEkyc"),
+                                _perfItem("Re-EKYC (Agent/MIS)", "$totEkycAg / $totEkycMis"),
                                 _perfItem("Credit Card", "$totCc"),
                                 _perfItem("AI Skill", "$totAi"),
                                 _perfItem("Hospicash", "$totHosp"),
@@ -1217,7 +1219,7 @@ jobs:
                         margin: const EdgeInsets.only(bottom: 6),
                         child: ListTile(
                           title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? ''})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          subtitle: Text("AC: ${_n(a['agentAcOpen'])} | Txn: ${_n(a['agentTxn'])} | APY: ${_n(a['agentApy'])} | CC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
+                          subtitle: Text("AC: ${_n(a['agentAcOpen'])}/${_n(a['misAcOpen'])} | Txn: ${_n(a['agentTxn'])}/${_n(a['misTxn'])} | APY: ${_n(a['agentApy'])}/${_n(a['misApy'])}\nJJBY: ${_n(a['agentPmjjby'])}/${_n(a['misPmjjby'])} | SBY: ${_n(a['agentPmsby'])}/${_n(a['misPmsby'])} | EKYC: ${_n(a['reEkyc'])}/${_n(a['misReEkyc'])}\nCC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
                           trailing: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF1E3A8A)),
                           onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
                         ),
@@ -1225,36 +1227,33 @@ jobs:
                       const SizedBox(height: 14),
                     ],
                     Text(
-                      hasStaffBelow ? "SUPERVISOR PERFORMANCE (SWIPE HORIZONTAL)" : "BANK PERFORMANCE (SWIPE HORIZONTAL)",
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF1E3A8A)),
+                      hasStaffBelow ? "SUPERVISOR PERFORMANCE" : "BANK PERFORMANCE",
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A)),
                     ),
                     const SizedBox(height: 8),
-                    SizedBox(
-                      height: 155,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        children: hasStaffBelow
-                            ? staffPerfMap.values.map((s) => _buildHorizPerfCard(
-                                title: s['name'],
-                                acAg: s['acAg'],
-                                txnAg: s['txnAg'],
-                                apyAg: s['apyAg'],
-                                cc: s['cc'],
-                                ai: s['ai'],
-                                hosp: s['hosp'],
-                                onTap: () => _showSupervisorBankPerfModal(context, s['name'], List<Map<String, dynamic>>.from(s['agents'])),
-                              )).toList()
-                            : bankPerfMap.values.map((b) => _buildHorizPerfCard(
-                                title: b['name'],
-                                acAg: b['acAg'],
-                                txnAg: b['txnAg'],
-                                apyAg: b['apyAg'],
-                                cc: b['cc'],
-                                ai: b['ai'],
-                                hosp: b['hosp'],
-                                onTap: () => _showBankAgentPerfListModal(context, b['name'], List<Map<String, dynamic>>.from(b['agents'])),
-                              )).toList(),
-                      ),
+                    ...(hasStaffBelow
+                        ? staffPerfMap.values.map((s) => _buildVerticalPerfCard(
+                            title: s['name'],
+                            acAg: s['acAg'], acMis: s['acMis'],
+                            txnAg: s['txnAg'], txnMis: s['txnMis'],
+                            apyAg: s['apyAg'], apyMis: s['apyMis'],
+                            pmjjbyAg: s['pmjjbyAg'], pmjjbyMis: s['pmjjbyMis'],
+                            pmsbyAg: s['pmsbyAg'], pmsbyMis: s['pmsbyMis'],
+                            ekycAg: s['ekycAg'], ekycMis: s['ekycMis'],
+                            cc: s['cc'], ai: s['ai'], hosp: s['hosp'],
+                            onTap: () => _showSupervisorBankPerfModal(context, s['name'], List<Map<String, dynamic>>.from(s['agents'])),
+                          ))
+                        : bankPerfMap.values.map((b) => _buildVerticalPerfCard(
+                            title: b['name'],
+                            acAg: b['acAg'], acMis: b['acMis'],
+                            txnAg: b['txnAg'], txnMis: b['txnMis'],
+                            apyAg: b['apyAg'], apyMis: b['apyMis'],
+                            pmjjbyAg: b['pmjjbyAg'], pmjjbyMis: b['pmjjbyMis'],
+                            pmsbyAg: b['pmsbyAg'], pmsbyMis: b['pmsbyMis'],
+                            ekycAg: b['ekycAg'], ekycMis: b['ekycMis'],
+                            cc: b['cc'], ai: b['ai'], hosp: b['hosp'],
+                            onTap: () => _showBankAgentPerfListModal(context, b['name'], List<Map<String, dynamic>>.from(b['agents'])),
+                          ))
                     ),
                   ],
                 ),
@@ -1270,42 +1269,48 @@ jobs:
               );
             }
 
-            Widget _buildHorizPerfCard({
+            Widget _buildVerticalPerfCard({
               required String title,
-              required num acAg,
-              required num txnAg,
-              required num apyAg,
+              required num acAg, required num acMis,
+              required num txnAg, required num txnMis,
+              required num apyAg, required num apyMis,
+              required num pmjjbyAg, required num pmjjbyMis,
+              required num pmsbyAg, required num pmsbyMis,
+              required num ekycAg, required num ekycMis,
               required num cc,
               required num ai,
               required num hosp,
               required VoidCallback onTap,
             }) {
-              return GestureDetector(
-                onTap: onTap,
-                child: Container(
-                  width: 230,
-                  margin: const EdgeInsets.only(right: 12),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFF1E3A8A).withOpacity(0.3)),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 4, offset: const Offset(0, 2))],
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Color(0xFF1E3A8A))),
-                      Text("AC: $acAg | Txn: $txnAg | APY: $apyAg", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                      Text("CC: $cc | AI Skill: $ai | Hospicash: $hosp", style: const TextStyle(fontSize: 11, color: Colors.blueAccent)),
-                      const Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text("Tap to View Details ➔", style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey)),
-                        ],
-                      ),
-                    ],
+              return Card(
+                elevation: 2,
+                margin: const EdgeInsets.only(bottom: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: const Color(0xFF1E3A8A).withOpacity(0.2))),
+                child: InkWell(
+                  onTap: onTap,
+                  borderRadius: BorderRadius.circular(12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E3A8A))),
+                            const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF1E3A8A)),
+                          ],
+                        ),
+                        const Divider(height: 16),
+                        Text("AC (Ag/MIS): $acAg / $acMis  |  Txn (Ag/MIS): $txnAg / $txnMis", style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 4),
+                        Text("APY (Ag/MIS): $apyAg / $apyMis  |  PMJJBY (Ag/MIS): $pmjjbyAg / $pmjjbyMis", style: const TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text("PMSBY (Ag/MIS): $pmsbyAg / $pmsbyMis  |  EKYC (Ag/MIS): $ekycAg / $ekycMis", style: const TextStyle(fontSize: 12)),
+                        const SizedBox(height: 4),
+                        Text("Credit Card: $cc  |  AI Skill: $ai  |  Hospicash: $hosp", style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                      ],
+                    ),
                   ),
                 ),
               );
@@ -1316,12 +1321,31 @@ jobs:
               for (var a in agents) {
                 final bName = (a['bank'] ?? 'Unknown Bank').toString();
                 if (!bankMap.containsKey(bName)) {
-                  bankMap[bName] = {'name': bName, 'acAg': 0, 'txnAg': 0, 'apyAg': 0, 'cc': 0, 'ai': 0, 'hosp': 0, 'agents': <Map<String, dynamic>>[]};
+                  bankMap[bName] = {
+                    'name': bName,
+                    'acAg': 0, 'acMis': 0,
+                    'txnAg': 0, 'txnMis': 0,
+                    'apyAg': 0, 'apyMis': 0,
+                    'pmjjbyAg': 0, 'pmjjbyMis': 0,
+                    'pmsbyAg': 0, 'pmsbyMis': 0,
+                    'ekycAg': 0, 'ekycMis': 0,
+                    'cc': 0, 'ai': 0, 'hosp': 0,
+                    'agents': <Map<String, dynamic>>[]
+                  };
                 }
                 final b = bankMap[bName]!;
                 b['acAg'] = (b['acAg'] as num) + _n(a['agentAcOpen']);
+                b['acMis'] = (b['acMis'] as num) + _n(a['misAcOpen']);
                 b['txnAg'] = (b['txnAg'] as num) + _n(a['agentTxn']);
+                b['txnMis'] = (b['txnMis'] as num) + _n(a['misTxn']);
                 b['apyAg'] = (b['apyAg'] as num) + _n(a['agentApy']);
+                b['apyMis'] = (b['apyMis'] as num) + _n(a['misApy']);
+                b['pmjjbyAg'] = (b['pmjjbyAg'] as num) + _n(a['agentPmjjby']);
+                b['pmjjbyMis'] = (b['pmjjbyMis'] as num) + _n(a['misPmjjby']);
+                b['pmsbyAg'] = (b['pmsbyAg'] as num) + _n(a['agentPmsby']);
+                b['pmsbyMis'] = (b['pmsbyMis'] as num) + _n(a['misPmsby']);
+                b['ekycAg'] = (b['ekycAg'] as num) + _n(a['reEkyc'] ?? a['agentReEkyc']);
+                b['ekycMis'] = (b['ekycMis'] as num) + _n(a['misReEkyc']);
                 b['cc'] = (b['cc'] as num) + _n(a['creditCard']);
                 b['ai'] = (b['ai'] as num) + _n(a['aiSkill']);
                 b['hosp'] = (b['hosp'] as num) + _n(a['hospicash']);
@@ -1352,7 +1376,7 @@ jobs:
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
                               title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text("AC: ${b['acAg']} | Txn: ${b['txnAg']} | APY: ${b['apyAg']} | CC: ${b['cc']} | AI: ${b['ai']} | Hosp: ${b['hosp']}", style: const TextStyle(fontSize: 11)),
+                              subtitle: Text("AC: ${b['acAg']}/${b['acMis']} | Txn: ${b['txnAg']}/${b['txnMis']} | APY: ${b['apyAg']}/${b['apyMis']}\nJJBY: ${b['pmjjbyAg']}/${b['pmjjbyMis']} | SBY: ${b['pmsbyAg']}/${b['pmsbyMis']} | EKYC: ${b['ekycAg']}/${b['ekycMis']}\nCC: ${b['cc']} | AI: ${b['ai']} | Hosp: ${b['hosp']}", style: const TextStyle(fontSize: 11)),
                               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                               onTap: () {
                                 Navigator.pop(ctx);
@@ -1396,7 +1420,7 @@ jobs:
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
                               title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              subtitle: Text("AC: ${_n(a['agentAcOpen'])} | Txn: ${_n(a['agentTxn'])} | APY: ${_n(a['agentApy'])} | CC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
+                              subtitle: Text("AC: ${_n(a['agentAcOpen'])}/${_n(a['misAcOpen'])} | Txn: ${_n(a['agentTxn'])}/${_n(a['misTxn'])} | APY: ${_n(a['agentApy'])}/${_n(a['misApy'])}\nJJBY: ${_n(a['agentPmjjby'])}/${_n(a['misPmjjby'])} | SBY: ${_n(a['agentPmsby'])}/${_n(a['misPmsby'])} | EKYC: ${_n(a['reEkyc'])}/${_n(a['misReEkyc'])}\nCC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
                               trailing: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF1E3A8A)),
                               onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
                             ),
@@ -1450,7 +1474,6 @@ jobs:
               if (isLoading) {
                 return const SizedBox(height: 300, child: Center(child: CircularProgressIndicator()));
               }
-
               final profile = reportData['profile'] is Map ? Map<String, dynamic>.from(reportData['profile']) : {};
               final mis = reportData['mis'] is Map ? Map<String, dynamic>.from(reportData['mis']) : {};
               final agentSummary = reportData['agentSummary'] is Map ? Map<String, dynamic>.from(reportData['agentSummary']) : {};
@@ -1459,6 +1482,7 @@ jobs:
               final String agentName = (profile['name'] != null && profile['name'].toString().isNotEmpty)
                   ? profile['name'].toString()
                   : "Agent Report";
+
               final String bankName = profile['bank']?.toString() ?? 'N/A';
               final String branchName = profile['branch']?.toString() ?? 'N/A';
               final String districtName = profile['district']?.toString() ?? 'N/A';
@@ -1529,7 +1553,7 @@ jobs:
                               _row("APY", "${mis['apy'] ?? 0}", "${agentSummary['apy'] ?? 0}"),
                               _row("PMJJBY", "${mis['pmjjby'] ?? 0}", "${agentSummary['pmjjby'] ?? 0}"),
                               _row("PMSBY", "${mis['pmsby'] ?? 0}", "${agentSummary['pmsby'] ?? 0}"),
-                              _row("Re-EKYC", "-", "${agentSummary['reEkyc'] ?? 0}"),
+                              _row("Re-EKYC", "${mis['reEkyc'] ?? '-'}", "${agentSummary['reEkyc'] ?? 0}"),
                               _row("Credit Card", "-", "${agentSummary['creditCard'] ?? 0}"),
                               _row("AI Skill", "-", "${agentSummary['aiSkill'] ?? 0}"),
                               _row("Hospicash", "-", "${agentSummary['hospicash'] ?? 0}"),
@@ -1595,7 +1619,6 @@ jobs:
             Future<void> fetchAgents({bool forceRefresh = false}) async {
               final prefs = await SharedPreferences.getInstance();
               final cacheKey = "cache_roster_${widget.staffId}";
-
               if (!forceRefresh) {
                 final cachedStr = prefs.getString(cacheKey);
                 if (cachedStr != null && cachedStr.isNotEmpty) {
@@ -1612,7 +1635,6 @@ jobs:
                   } catch (_) {}
                 }
               }
-
               setState(() => isLoading = true);
               try {
                 final res = await callAppsScriptApi({
@@ -1620,9 +1642,7 @@ jobs:
                   "staffId": widget.staffId,
                   "roleLevel": widget.roleLevel,
                 });
-
                 if (!mounted) return;
-
                 final parsed = jsonDecode(res.body);
                 if (parsed is List) {
                   final nowStr = "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
@@ -1650,6 +1670,7 @@ jobs:
               final distController = TextEditingController(text: (data['district'] ?? '').toString());
               String status = (data['status'] ?? 'Active').toString();
               if (status != 'Active' && status != 'Inactive') status = 'Active';
+
               bool isSubmitting = false;
               String formError = '';
 
@@ -1697,7 +1718,6 @@ jobs:
                               return;
                             }
                             setModalState(() { isSubmitting = true; formError = ''; });
-
                             final agentData = {
                               "bank": bankController.text.trim(),
                               "userId": userIdController.text.trim(),
@@ -1709,14 +1729,12 @@ jobs:
                               "status": status,
                               "bolStaffId": widget.staffId,
                             };
-
                             try {
                               final response = await callAppsScriptApi({
                                 "action": "saveAgentRecord",
                                 "agentData": jsonEncode(agentData),
                                 "currentStaffId": widget.staffId,
                               });
-
                               final res = jsonDecode(response.body);
                               if (res is Map && res['success'] == true) {
                                 if (ctx.mounted) Navigator.pop(ctx);
@@ -1754,7 +1772,6 @@ jobs:
                   "agentUserId": agentUserId,
                   "staffId": widget.staffId,
                 });
-
                 final res = jsonDecode(response.body);
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res['message']?.toString() ?? "Password reset completed.")));
@@ -1767,7 +1784,6 @@ jobs:
             @override
             Widget build(BuildContext context) {
               if (isLoading && agents.isEmpty) return const Center(child: CircularProgressIndicator());
-
               List<dynamic> filtered = agents;
               if (searchQuery.isNotEmpty) {
                 filtered = agents.where((a) {
@@ -1810,7 +1826,6 @@ jobs:
                       ...filtered.map((raw) {
                         if (raw is! Map) return const SizedBox.shrink();
                         final a = Map<String, dynamic>.from(raw);
-
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
@@ -1849,7 +1864,6 @@ jobs:
             Future<void> _resetStaffPassword() async {
               final target = targetStaffController.text.trim();
               if (target.isEmpty) return;
-
               setState(() => statusMsg = "Resetting password...");
               try {
                 final response = await callAppsScriptApi({
@@ -1857,9 +1871,7 @@ jobs:
                   "targetStaffId": target,
                   "supervisorStaffId": widget.staffId,
                 });
-
                 if (!mounted) return;
-
                 final res = jsonDecode(response.body);
                 setState(() => statusMsg = res is Map ? (res['message']?.toString() ?? 'Action finished.') : 'Error resetting staff password.');
               } catch (e) {
