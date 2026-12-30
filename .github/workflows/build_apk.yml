@@ -53,7 +53,7 @@ jobs:
 
           const String APP_TITLE = "Atyati NE BC Monitoring Tool";
           const String APP_VERSION = "1.4";
-          const String GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbxpu7PgdtbkpxIqGtAGWnUy5208OwAV_o6F2yX37Gy1Ogdb_BJzUrX9kWbM3L83XpHS7g/exec";
+          const String GOOGLE_WEB_APP_URL = "[suspicious link removed]";
 
           Future<http.Response> callAppsScriptApi(Map<String, String> queryParams) async {
             final params = Map<String, String>.from(queryParams);
@@ -1125,9 +1125,11 @@ jobs:
               if (perfData['agentTotals'] is List) {
                 rawList = (perfData['agentTotals'] as List).map((x) => Map<String, dynamic>.from(x is Map ? x : {})).toList();
               }
+              int totBc = 0;
+              int totActiveBc = 0;
               num totAcMis = 0, totAcAg = 0, totTxnMis = 0, totTxnAg = 0;
               num totApyMis = 0, totApyAg = 0, totPmjjbyMis = 0, totPmjjbyAg = 0, totPmsbyMis = 0, totPmsbyAg = 0;
-              num totEkycMis = 0, totEkycAg = 0;
+              num totRecMis = 0, totRecAg = 0, totEkycMis = 0, totEkycAg = 0;
               num totCc = 0, totAi = 0, totHosp = 0;
 
               Map<String, Map<String, dynamic>> staffPerfMap = {};
@@ -1136,6 +1138,11 @@ jobs:
               for (var a in rawList) {
                 final sup = (a['supervisorName'] ?? 'General Supervisor').toString();
                 final bnk = (a['bank'] ?? 'Unknown Bank').toString();
+                final status = (a['status'] ?? 'Active').toString();
+                final isActive = status.toLowerCase() == 'active';
+
+                totBc++;
+                if (isActive) totActiveBc++;
 
                 final acAg = _n(a['agentAcOpen']);
                 final acMis = _n(a['misAcOpen']);
@@ -1147,6 +1154,8 @@ jobs:
                 final pmjjbyMis = _n(a['misPmjjby']);
                 final pmsbyAg = _n(a['agentPmsby']);
                 final pmsbyMis = _n(a['misPmsby']);
+                final recAg = _n(a['agentRecoveryCount'] ?? a['recoveryCount'] ?? a['agentRec']);
+                final recMis = _n(a['misRecoveryCount'] ?? a['misRec']);
                 final ekycAg = _n(a['reEkyc'] ?? a['agentReEkyc']);
                 final ekycMis = _n(a['misReEkyc']);
                 final cc = _n(a['creditCard']);
@@ -1158,28 +1167,34 @@ jobs:
                 totApyAg += apyAg; totApyMis += apyMis;
                 totPmjjbyAg += pmjjbyAg; totPmjjbyMis += pmjjbyMis;
                 totPmsbyAg += pmsbyAg; totPmsbyMis += pmsbyMis;
+                totRecAg += recAg; totRecMis += recMis;
                 totEkycAg += ekycAg; totEkycMis += ekycMis;
                 totCc += cc; totAi += ai; totHosp += hosp;
 
                 if (!staffPerfMap.containsKey(sup)) {
                   staffPerfMap[sup] = {
                     'name': sup,
+                    'totalBc': 0, 'activeBc': 0,
                     'acAg': 0, 'acMis': 0,
                     'txnAg': 0, 'txnMis': 0,
                     'apyAg': 0, 'apyMis': 0,
                     'pmjjbyAg': 0, 'pmjjbyMis': 0,
                     'pmsbyAg': 0, 'pmsbyMis': 0,
+                    'recAg': 0, 'recMis': 0,
                     'ekycAg': 0, 'ekycMis': 0,
                     'cc': 0, 'ai': 0, 'hosp': 0,
                     'agents': <Map<String, dynamic>>[]
                   };
                 }
                 final s = staffPerfMap[sup]!;
+                s['totalBc'] = (s['totalBc'] as int) + 1;
+                if (isActive) s['activeBc'] = (s['activeBc'] as int) + 1;
                 s['acAg'] = (s['acAg'] as num) + acAg; s['acMis'] = (s['acMis'] as num) + acMis;
                 s['txnAg'] = (s['txnAg'] as num) + txnAg; s['txnMis'] = (s['txnMis'] as num) + txnMis;
                 s['apyAg'] = (s['apyAg'] as num) + apyAg; s['apyMis'] = (s['apyMis'] as num) + apyMis;
                 s['pmjjbyAg'] = (s['pmjjbyAg'] as num) + pmjjbyAg; s['pmjjbyMis'] = (s['pmjjbyMis'] as num) + pmjjbyMis;
                 s['pmsbyAg'] = (s['pmsbyAg'] as num) + pmsbyAg; s['pmsbyMis'] = (s['pmsbyMis'] as num) + pmsbyMis;
+                s['recAg'] = (s['recAg'] as num) + recAg; s['recMis'] = (s['recMis'] as num) + recMis;
                 s['ekycAg'] = (s['ekycAg'] as num) + ekycAg; s['ekycMis'] = (s['ekycMis'] as num) + ekycMis;
                 s['cc'] = (s['cc'] as num) + cc;
                 s['ai'] = (s['ai'] as num) + ai;
@@ -1189,22 +1204,27 @@ jobs:
                 if (!bankPerfMap.containsKey(bnk)) {
                   bankPerfMap[bnk] = {
                     'name': bnk,
+                    'totalBc': 0, 'activeBc': 0,
                     'acAg': 0, 'acMis': 0,
                     'txnAg': 0, 'txnMis': 0,
                     'apyAg': 0, 'apyMis': 0,
                     'pmjjbyAg': 0, 'pmjjbyMis': 0,
                     'pmsbyAg': 0, 'pmsbyMis': 0,
+                    'recAg': 0, 'recMis': 0,
                     'ekycAg': 0, 'ekycMis': 0,
                     'cc': 0, 'ai': 0, 'hosp': 0,
                     'agents': <Map<String, dynamic>>[]
                   };
                 }
                 final b = bankPerfMap[bnk]!;
+                b['totalBc'] = (b['totalBc'] as int) + 1;
+                if (isActive) b['activeBc'] = (b['activeBc'] as int) + 1;
                 b['acAg'] = (b['acAg'] as num) + acAg; b['acMis'] = (b['acMis'] as num) + acMis;
                 b['txnAg'] = (b['txnAg'] as num) + txnAg; b['txnMis'] = (b['txnMis'] as num) + txnMis;
                 b['apyAg'] = (b['apyAg'] as num) + apyAg; b['apyMis'] = (b['apyMis'] as num) + apyMis;
                 b['pmjjbyAg'] = (b['pmjjbyAg'] as num) + pmjjbyAg; b['pmjjbyMis'] = (b['pmjjbyMis'] as num) + pmjjbyMis;
                 b['pmsbyAg'] = (b['pmsbyAg'] as num) + pmsbyAg; b['pmsbyMis'] = (b['pmsbyMis'] as num) + pmsbyMis;
+                b['recAg'] = (b['recAg'] as num) + recAg; b['recMis'] = (b['recMis'] as num) + recMis;
                 b['ekycAg'] = (b['ekycAg'] as num) + ekycAg; b['ekycMis'] = (b['ekycMis'] as num) + ekycMis;
                 b['cc'] = (b['cc'] as num) + cc;
                 b['ai'] = (b['ai'] as num) + ai;
@@ -1268,12 +1288,15 @@ jobs:
                               spacing: 12,
                               runSpacing: 8,
                               children: [
-                                _perfItem("AC (Agent/MIS)", "$totAcAg / $totAcMis"),
-                                _perfItem("Txn (Agent/MIS)", "$totTxnAg / $totTxnMis"),
-                                _perfItem("APY (Agent/MIS)", "$totApyAg / $totApyMis"),
-                                _perfItem("PMJJBY (Agent/MIS)", "$totPmjjbyAg / $totPmjjbyMis"),
-                                _perfItem("PMSBY (Agent/MIS)", "$totPmsbyAg / $totPmsbyMis"),
-                                _perfItem("Re-EKYC (Agent/MIS)", "$totEkycAg / $totEkycMis"),
+                                _perfItem("Total BC", "$totBc"),
+                                _perfItem("Active BC", "$totActiveBc"),
+                                _perfItem("AC (Ag/MIS)", "$totAcAg / $totAcMis"),
+                                _perfItem("Txn (Ag/MIS)", "$totTxnAg / $totTxnMis"),
+                                _perfItem("APY (Ag/MIS)", "$totApyAg / $totApyMis"),
+                                _perfItem("PMJJBY (Ag/MIS)", "$totPmjjbyAg / $totPmjjbyMis"),
+                                _perfItem("PMSBY (Ag/MIS)", "$totPmsbyAg / $totPmsbyMis"),
+                                _perfItem("Recovery (Ag/MIS)", "$totRecAg / $totRecMis"),
+                                _perfItem("Re-EKYC (Ag/MIS)", "$totEkycAg / $totEkycMis"),
                                 _perfItem("Credit Card", "$totCc"),
                                 _perfItem("AI Skill", "$totAi"),
                                 _perfItem("Hospicash", "$totHosp"),
@@ -1304,7 +1327,7 @@ jobs:
                         margin: const EdgeInsets.only(bottom: 6),
                         child: ListTile(
                           title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? ''})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          subtitle: Text("AC: ${_n(a['agentAcOpen'])}/${_n(a['misAcOpen'])} | Txn: ${_n(a['agentTxn'])}/${_n(a['misTxn'])} | APY: ${_n(a['agentApy'])}/${_n(a['misApy'])}\nJJBY: ${_n(a['agentPmjjby'])}/${_n(a['misPmjjby'])} | SBY: ${_n(a['agentPmsby'])}/${_n(a['misPmsby'])} | EKYC: ${_n(a['reEkyc'])}/${_n(a['misReEkyc'])}\nCC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
+                          subtitle: Text("AC: ${_n(a['agentAcOpen'])}/${_n(a['misAcOpen'])} | Txn: ${_n(a['agentTxn'])}/${_n(a['misTxn'])} | APY: ${_n(a['agentApy'])}/${_n(a['misApy'])}\nJJBY: ${_n(a['agentPmjjby'])}/${_n(a['misPmjjby'])} | SBY: ${_n(a['agentPmsby'])}/${_n(a['misPmsby'])}\nRec: ${_n(a['agentRecoveryCount'] ?? a['recoveryCount'])}/${_n(a['misRecoveryCount'])} | EKYC: ${_n(a['reEkyc'])}/${_n(a['misReEkyc'])}\nCC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
                           trailing: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF1E3A8A)),
                           onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
                         ),
@@ -1319,22 +1342,26 @@ jobs:
                     ...(hasStaffBelow
                         ? staffPerfMap.values.map((s) => _buildVerticalPerfCard(
                             title: s['name'],
+                            totalBc: s['totalBc'], activeBc: s['activeBc'],
                             acAg: s['acAg'], acMis: s['acMis'],
                             txnAg: s['txnAg'], txnMis: s['txnMis'],
                             apyAg: s['apyAg'], apyMis: s['apyMis'],
                             pmjjbyAg: s['pmjjbyAg'], pmjjbyMis: s['pmjjbyMis'],
                             pmsbyAg: s['pmsbyAg'], pmsbyMis: s['pmsbyMis'],
+                            recAg: s['recAg'], recMis: s['recMis'],
                             ekycAg: s['ekycAg'], ekycMis: s['ekycMis'],
                             cc: s['cc'], ai: s['ai'], hosp: s['hosp'],
                             onTap: () => _showSupervisorBankPerfModal(context, s['name'], List<Map<String, dynamic>>.from(s['agents'])),
                           ))
                         : bankPerfMap.values.map((b) => _buildVerticalPerfCard(
                             title: b['name'],
+                            totalBc: b['totalBc'], activeBc: b['activeBc'],
                             acAg: b['acAg'], acMis: b['acMis'],
                             txnAg: b['txnAg'], txnMis: b['txnMis'],
                             apyAg: b['apyAg'], apyMis: b['apyMis'],
                             pmjjbyAg: b['pmjjbyAg'], pmjjbyMis: b['pmjjbyMis'],
                             pmsbyAg: b['pmsbyAg'], pmsbyMis: b['pmsbyMis'],
+                            recAg: b['recAg'], recMis: b['recMis'],
                             ekycAg: b['ekycAg'], ekycMis: b['ekycMis'],
                             cc: b['cc'], ai: b['ai'], hosp: b['hosp'],
                             onTap: () => _showBankAgentPerfListModal(context, b['name'], List<Map<String, dynamic>>.from(b['agents'])),
@@ -1356,11 +1383,14 @@ jobs:
 
             Widget _buildVerticalPerfCard({
               required String title,
+              required int totalBc,
+              required int activeBc,
               required num acAg, required num acMis,
               required num txnAg, required num txnMis,
               required num apyAg, required num apyMis,
               required num pmjjbyAg, required num pmjjbyMis,
               required num pmsbyAg, required num pmsbyMis,
+              required num recAg, required num recMis,
               required num ekycAg, required num ekycMis,
               required num cc,
               required num ai,
@@ -1383,7 +1413,17 @@ jobs:
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Color(0xFF1E3A8A))),
-                            const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF1E3A8A)),
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  decoration: BoxDecoration(color: const Color(0xFF1E3A8A).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                                  child: Text("BC: $totalBc | Active: $activeBc", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(Icons.arrow_forward_ios, size: 14, color: Color(0xFF1E3A8A)),
+                              ],
+                            ),
                           ],
                         ),
                         const Divider(height: 16),
@@ -1391,9 +1431,9 @@ jobs:
                         const SizedBox(height: 4),
                         Text("APY (Ag/MIS): $apyAg / $apyMis  |  PMJJBY (Ag/MIS): $pmjjbyAg / $pmjjbyMis", style: const TextStyle(fontSize: 12)),
                         const SizedBox(height: 4),
-                        Text("PMSBY (Ag/MIS): $pmsbyAg / $pmsbyMis  |  EKYC (Ag/MIS): $ekycAg / $ekycMis", style: const TextStyle(fontSize: 12)),
+                        Text("PMSBY (Ag/MIS): $pmsbyAg / $pmsbyMis  |  Rec (Ag/MIS): $recAg / $recMis", style: const TextStyle(fontSize: 12)),
                         const SizedBox(height: 4),
-                        Text("Credit Card: $cc  |  AI Skill: $ai  |  Hospicash: $hosp", style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
+                        Text("EKYC (Ag/MIS): $ekycAg / $ekycMis  |  CC: $cc  |  AI: $ai  |  Hosp: $hosp", style: const TextStyle(fontSize: 12, color: Color(0xFF2563EB), fontWeight: FontWeight.w600)),
                       ],
                     ),
                   ),
@@ -1405,20 +1445,26 @@ jobs:
               Map<String, Map<String, dynamic>> bankMap = {};
               for (var a in agents) {
                 final bName = (a['bank'] ?? 'Unknown Bank').toString();
+                final status = (a['status'] ?? 'Active').toString();
+                final isActive = status.toLowerCase() == 'active';
                 if (!bankMap.containsKey(bName)) {
                   bankMap[bName] = {
                     'name': bName,
+                    'totalBc': 0, 'activeBc': 0,
                     'acAg': 0, 'acMis': 0,
                     'txnAg': 0, 'txnMis': 0,
                     'apyAg': 0, 'apyMis': 0,
                     'pmjjbyAg': 0, 'pmjjbyMis': 0,
                     'pmsbyAg': 0, 'pmsbyMis': 0,
+                    'recAg': 0, 'recMis': 0,
                     'ekycAg': 0, 'ekycMis': 0,
                     'cc': 0, 'ai': 0, 'hosp': 0,
                     'agents': <Map<String, dynamic>>[]
                   };
                 }
                 final b = bankMap[bName]!;
+                b['totalBc'] = (b['totalBc'] as int) + 1;
+                if (isActive) b['activeBc'] = (b['activeBc'] as int) + 1;
                 b['acAg'] = (b['acAg'] as num) + _n(a['agentAcOpen']);
                 b['acMis'] = (b['acMis'] as num) + _n(a['misAcOpen']);
                 b['txnAg'] = (b['txnAg'] as num) + _n(a['agentTxn']);
@@ -1429,6 +1475,8 @@ jobs:
                 b['pmjjbyMis'] = (b['pmjjbyMis'] as num) + _n(a['misPmjjby']);
                 b['pmsbyAg'] = (b['pmsbyAg'] as num) + _n(a['agentPmsby']);
                 b['pmsbyMis'] = (b['pmsbyMis'] as num) + _n(a['misPmsby']);
+                b['recAg'] = (b['recAg'] as num) + _n(a['agentRecoveryCount'] ?? a['recoveryCount'] ?? a['agentRec']);
+                b['recMis'] = (b['recMis'] as num) + _n(a['misRecoveryCount'] ?? a['misRec']);
                 b['ekycAg'] = (b['ekycAg'] as num) + _n(a['reEkyc'] ?? a['agentReEkyc']);
                 b['ekycMis'] = (b['ekycMis'] as num) + _n(a['misReEkyc']);
                 b['cc'] = (b['cc'] as num) + _n(a['creditCard']);
@@ -1460,8 +1508,14 @@ jobs:
                           children: bankMap.values.map((b) => Card(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
-                              title: Text(b['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
-                              subtitle: Text("AC: ${b['acAg']}/${b['acMis']} | Txn: ${b['txnAg']}/${b['txnMis']} | APY: ${b['apyAg']}/${b['apyMis']}\nJJBY: ${b['pmjjbyAg']}/${b['pmjjbyMis']} | SBY: ${b['pmsbyAg']}/${b['pmsbyMis']} | EKYC: ${b['ekycAg']}/${b['ekycMis']}\nCC: ${b['cc']} | AI: ${b['ai']} | Hosp: ${b['hosp']}", style: const TextStyle(fontSize: 11)),
+                              title: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(b['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
+                                  Text("Total BC: ${b['totalBc']} | Active: ${b['activeBc']}", style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E3A8A))),
+                                ],
+                              ),
+                              subtitle: Text("AC: ${b['acAg']}/${b['acMis']} | Txn: ${b['txnAg']}/${b['txnMis']} | APY: ${b['apyAg']}/${b['apyMis']}\nJJBY: ${b['pmjjbyAg']}/${b['pmjjbyMis']} | SBY: ${b['pmsbyAg']}/${b['pmsbyMis']} | Rec: ${b['recAg']}/${b['recMis']}\nEKYC: ${b['ekycAg']}/${b['ekycMis']} | CC: ${b['cc']} | AI: ${b['ai']} | Hosp: ${b['hosp']}", style: const TextStyle(fontSize: 11)),
                               trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                               onTap: () {
                                 Navigator.pop(ctx);
@@ -1497,15 +1551,28 @@ jobs:
                         ],
                       ),
                       const SizedBox(height: 4),
-                      const Text("Tap any Agent to open Full Agent Profile Report", style: TextStyle(fontSize: 11, color: Colors.grey)),
+                      Text("Total BCs: ${agents.length} | Tap any Agent to open Full Agent Profile Report", style: const TextStyle(fontSize: 11, color: Colors.grey)),
                       const SizedBox(height: 10),
                       Expanded(
                         child: ListView(
                           children: agents.map((a) => Card(
                             margin: const EdgeInsets.only(bottom: 8),
                             child: ListTile(
-                              title: Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              subtitle: Text("AC: ${_n(a['agentAcOpen'])}/${_n(a['misAcOpen'])} | Txn: ${_n(a['agentTxn'])}/${_n(a['misTxn'])} | APY: ${_n(a['agentApy'])}/${_n(a['misApy'])}\nJJBY: ${_n(a['agentPmjjby'])}/${_n(a['misPmjjby'])} | SBY: ${_n(a['agentPmsby'])}/${_n(a['misPmsby'])} | EKYC: ${_n(a['reEkyc'])}/${_n(a['misReEkyc'])}\nCC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
+                              title: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text("${a['name'] ?? 'Agent'} (${a['userId'] ?? 'N/A'})", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: (a['status']?.toString().toLowerCase() == 'active') ? Colors.green.withOpacity(0.15) : Colors.red.withOpacity(0.15),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(a['status']?.toString() ?? 'Active', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: (a['status']?.toString().toLowerCase() == 'active') ? Colors.green : Colors.red)),
+                                  ),
+                                ],
+                              ),
+                              subtitle: Text("AC: ${_n(a['agentAcOpen'])}/${_n(a['misAcOpen'])} | Txn: ${_n(a['agentTxn'])}/${_n(a['misTxn'])} | APY: ${_n(a['agentApy'])}/${_n(a['misApy'])}\nJJBY: ${_n(a['agentPmjjby'])}/${_n(a['misPmjjby'])} | SBY: ${_n(a['agentPmsby'])}/${_n(a['misPmsby'])}\nRec: ${_n(a['agentRecoveryCount'] ?? a['recoveryCount'])}/${_n(a['misRecoveryCount'])} | EKYC: ${_n(a['reEkyc'])}/${_n(a['misReEkyc'])}\nCC: ${_n(a['creditCard'])} | AI: ${_n(a['aiSkill'])} | Hosp: ${_n(a['hospicash'])}", style: const TextStyle(fontSize: 11)),
                               trailing: const Icon(Icons.open_in_new, size: 16, color: Color(0xFF1E3A8A)),
                               onTap: () => showAgentFullReportModal(context, a['userId']?.toString() ?? ''),
                             ),
