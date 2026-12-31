@@ -564,24 +564,72 @@ jobs:
               }
               setState(() => isLoading = true);
               try {
-                final res = await callAppsScriptApi({
-                  "action": "getLiveAttendanceToday",
-                  "staffId": widget.staffId,
-                  "roleLevel": widget.roleLevel,
-                });
+                // Concurrently fetch attendance timestamps AND today's day-wise performance report
+                final responses = await Future.wait([
+                  callAppsScriptApi({
+                    "action": "getLiveAttendanceToday",
+                    "staffId": widget.staffId,
+                    "roleLevel": widget.roleLevel,
+                  }),
+                  callAppsScriptApi({
+                    "action": "getDayWisePerformanceReport",
+                    "staffId": widget.staffId,
+                    "roleLevel": widget.roleLevel,
+                  }),
+                ]);
+
                 if (!mounted) return;
-                final parsed = jsonDecode(res.body);
-                if (parsed is Map) {
-                  checkVersionUpdate(context, parsed);
-                  if (parsed['success'] == true) {
-                    final nowStr = "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
-                    await prefs.setString(cacheKey, res.body);
-                    await prefs.setString("${cacheKey}_time", nowStr);
-                    setState(() {
-                      data = Map<String, dynamic>.from(parsed);
-                      lastSyncTime = nowStr;
-                    });
+                final attParsed = jsonDecode(responses[0].body);
+                final perfParsed = jsonDecode(responses[1].body);
+
+                if (attParsed is Map && attParsed['success'] == true) {
+                  checkVersionUpdate(context, attParsed);
+
+                  // Create lookup map for Today's Agent Performance metrics by userId
+                  Map<String, Map<String, dynamic>> todayPerfMap = {};
+                  if (perfParsed is Map && perfParsed['success'] == true && perfParsed['agentList'] is List) {
+                    for (var item in perfParsed['agentList']) {
+                      if (item is Map) {
+                        final uId = (item['userId'] ?? '').toString().trim().toUpperCase();
+                        if (uId.isNotEmpty) {
+                          todayPerfMap[uId] = Map<String, dynamic>.from(item);
+                        }
+                      }
+                    }
                   }
+
+                  // Merge Performance Metrics directly into allAgentsAudit items
+                  List<dynamic> rawAudit = attParsed['allAgentsAudit'] is List ? attParsed['allAgentsAudit'] : [];
+                  List<Map<String, dynamic>> mergedAudit = [];
+                  for (var raw in rawAudit) {
+                    if (raw is Map) {
+                      final aMap = Map<String, dynamic>.from(raw);
+                      final uId = (aMap['userId'] ?? '').toString().trim().toUpperCase();
+                      if (todayPerfMap.containsKey(uId)) {
+                        final p = todayPerfMap[uId]!;
+                        aMap['acOpen'] = p['acOpen'] ?? 0;
+                        aMap['txnDone'] = p['txnDone'] ?? 0;
+                        aMap['apy'] = p['apy'] ?? 0;
+                        aMap['pmjjby'] = p['pmjjby'] ?? 0;
+                        aMap['pmsby'] = p['pmsby'] ?? 0;
+                        aMap['recoveryCount'] = p['recoveryCount'] ?? p['recovery'] ?? 0;
+                        aMap['reEkyc'] = p['reEkyc'] ?? 0;
+                        aMap['creditCard'] = p['creditCard'] ?? 0;
+                        aMap['aiSkill'] = p['aiSkill'] ?? 0;
+                        aMap['hospicash'] = p['hospicash'] ?? 0;
+                      }
+                      mergedAudit.add(aMap);
+                    }
+                  }
+
+                  attParsed['allAgentsAudit'] = mergedAudit;
+                  final nowStr = "${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}";
+                  await prefs.setString(cacheKey, jsonEncode(attParsed));
+                  await prefs.setString("${cacheKey}_time", nowStr);
+                  setState(() {
+                    data = Map<String, dynamic>.from(attParsed);
+                    lastSyncTime = nowStr;
+                  });
                 }
               } catch (_) {}
               finally {
